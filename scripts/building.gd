@@ -7,15 +7,17 @@ enum Type { NEST, BEACON, PRISM }
 const RADIUS := 34.0
 const TYPE_NAMES := ["Nid", "Phare", "Prisme"]
 
-const NEST_CAPACITY := [30, 50, 80]
-const NEST_PRODUCTION := [1.0, 1.5, 2.0]
-const NEST_DEFENSE := [1.0, 1.1, 1.2]
-const BEACON_CAPACITY := [20, 35, 50]
-const BEACON_DEFENSE := [1.5, 1.75, 2.0]
-const BEACON_RANGE := [150.0, 190.0, 230.0]
-const BEACON_INTERVAL := [0.9, 0.65, 0.45]
+const MAX_LEVEL := 4
+const NEST_CAPACITY := [30, 50, 80, 120]
+const NEST_PRODUCTION := [1.0, 1.5, 2.0, 2.5]
+const NEST_DEFENSE := [1.0, 1.1, 1.2, 1.3]
+const BEACON_CAPACITY := [20, 35, 50, 70]
+const BEACON_DEFENSE := [1.5, 1.75, 2.0, 2.25]
+const BEACON_RANGE := [150.0, 190.0, 230.0, 270.0]
+const BEACON_INTERVAL := [0.9, 0.65, 0.45, 0.35]
 const PRISM_CAPACITY := 20
-const UPGRADE_COST := [10, 20]
+## Cost to go from level N to N+1: each upgrade costs more.
+const UPGRADE_COST := [10, 20, 30]
 const CONVERT_COST := 15
 const OVERFLOW_DECAY := 2.0
 
@@ -70,11 +72,11 @@ func beacon_range() -> float:
 
 
 func can_upgrade() -> bool:
-	return type != Type.PRISM and level < 3
+	return type != Type.PRISM and level < MAX_LEVEL
 
 
 func upgrade_cost() -> int:
-	return UPGRADE_COST[level - 1] if level < 3 else 0
+	return UPGRADE_COST[level - 1] if level < MAX_LEVEL else 0
 
 
 func try_upgrade() -> bool:

@@ -52,13 +52,13 @@ illuminée par le vainqueur.
 ## 3. Règles de base (implémentées dans le prototype)
 
 ### Bâtiments
-| Type | Produit | Capacité (niv. 1/2/3) | Défense | Spécial |
+| Type | Produit | Capacité (niv. 1/2/3/4) | Défense | Spécial |
 |---|---|---|---|---|
-| **Nid** | 1 / 1,5 / 2 u/s | 30 / 50 / 80 | ×1,0 / 1,1 / 1,2 | Seul producteur |
-| **Phare** | — | 20 / 35 / 50 | ×1,5 / 1,75 / 2,0 | Tire sur les ennemis à portée (portée et cadence par niveau) |
+| **Nid** | 1 / 1,5 / 2 / 2,5 u/s | 30 / 50 / 80 / 120 | ×1,0 / 1,1 / 1,2 / 1,3 | Seul producteur |
+| **Phare** | — | 20 / 35 / 50 / 70 | ×1,5 / 1,75 / 2,0 / 2,25 | Tire sur les ennemis à portée (portée et cadence par niveau) |
 | **Prisme** | — | 20 | ×1,0 | +15 % d'attaque globale par Prisme (max 2 comptés) |
 
-- **Améliorer :** coûte 10 / 20 unités du bâtiment (niv. 1 → 2 → 3). Seuls le Nid et le Phare s'améliorent.
+- **Améliorer :** 3 améliorations, de plus en plus chères : 10, puis 20, puis 30 unités du bâtiment (niv. 1 → 2 → 3 → 4). Seuls le Nid et le Phare s'améliorent.
 - **Convertir :** coûte 15 unités. Le niveau revient à 1.
 - **Neutres :** garnison fixe, pas de production.
 - Au-dessus de la capacité, il n'y a plus de production, et les unités en trop retombent lentement.

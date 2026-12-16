@@ -17,8 +17,8 @@ Godot **4.7.2**, cible Android / Google Play. Le design est dans [docs/GDD.md](d
 ## Bâtiments
 | Forme | Type | Rôle |
 |---|---|---|
-| Hexagone | Nid | Produit des unités (3 niveaux) |
-| Losange | Phare | Tire sur les ennemis à portée, grosse défense (3 niveaux) |
+| Hexagone | Nid | Produit des unités (4 niveaux) |
+| Losange | Phare | Tire sur les ennemis à portée, grosse défense (4 niveaux) |
 | Triangle | Prisme | +15 % d'attaque globale (2 Prismes max comptés) |
 
 Les points sous un bâtiment indiquent son niveau. Les étoiles sous la barre du haut montrent ton moral.
