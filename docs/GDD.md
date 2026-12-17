@@ -108,8 +108,8 @@ Un camp est éliminé quand il n'a plus de bâtiment ni d'unité en vol. Le dern
 - **v1 (prototype) :** toutes les 1 à 2 s, chaque bâtiment IA évalue les cibles par
   `score = gain / (coût_estimé × distance)`. Il attaque si ses unités dépassent la défense estimée
   avec une marge, renforce un allié menacé, et améliore ses Nids quand il est riche.
-- **v2 :** profils (agressif, défensif, rusher), difficulté via le temps de réaction, la marge de sécurité
-  et le « brouillard » (l'IA facile ne voit pas les garnisons exactes).
+- **v2 (fait) :** 4 profils (Facile, Normal, Difficile, Expert) : temps de réaction, marge de sécurité,
+  part gardée en défense, erreur d'estimation des garnisons, conversions en Phare au front, aide aux alliés.
 
 ---
 
@@ -117,7 +117,8 @@ Un camp est éliminé quand il n'a plus de bâtiment ni d'unité en vol. Le dern
 
 | Étape | Contenu |
 |---|---|
-| **M0, prototype** (ce repo) | 1 carte, 1 joueur contre 2 IA, 3 bâtiments, amélioration et conversion, victoire ou défaite |
+| **M0, prototype** | ✓ 1 carte, 1 joueur contre 2 IA, 3 bâtiments, amélioration et conversion |
+| **M0.5, jeu complet** (ce repo) | ✓ Menus, campagne de 20 niveaux, étoiles, sauvegarde, escarmouche, 4 difficultés d'IA, alliances, sons et musique |
 | **M1, vertical slice** | DA finale, sons, 10 cartes de campagne, menu, sauvegarde, réglages |
 | **M2, contenu** | Commandants et pouvoirs, Élan, 40+ cartes, escarmouche configurable |
 | **M3, publication** | Monétisation, analytics, Play Console (test interne, puis fermé, puis production) |

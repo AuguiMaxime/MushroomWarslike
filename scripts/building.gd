@@ -85,6 +85,8 @@ func try_upgrade() -> bool:
 	units -= upgrade_cost()
 	level += 1
 	_flash = 1.0
+	if team == Game.PLAYER:
+		Audio.play("upgrade")
 	game.add_morale(team, Game.MORALE_UPGRADE)
 	game.fx_ring(position, Game.team_color(team), RADIUS * 2.2)
 	return true
@@ -97,13 +99,15 @@ func try_convert(new_type: int) -> bool:
 	type = new_type
 	level = 1
 	_flash = 1.0
+	if team == Game.PLAYER:
+		Audio.play("upgrade")
 	game.fx_ring(position, Game.team_color(team), RADIUS * 2.2)
 	return true
 
 
 ## Resolves units arriving at this building.
 func receive(from_team: int, count: int, attack_mult: float) -> void:
-	if from_team == team:
+	if from_team == team or game.are_allies(from_team, team):
 		units += count
 		return
 	var attack := count * attack_mult
@@ -129,13 +133,15 @@ func _process(delta: float) -> void:
 	elif units > cap:
 		units = maxf(cap, units - OVERFLOW_DECAY * delta)
 
-	if type == Type.BEACON:
+	if type == Type.BEACON and team != Game.NEUTRAL:
 		_fire_cd -= delta
 		if _fire_cd <= 0.0:
 			var target := game.find_enemy_swarm_in_range(self, beacon_range())
 			if target:
 				_fire_cd = BEACON_INTERVAL[level - 1]
 				game.fx_shot(position, target.position, Game.team_color(team))
+				if team == Game.PLAYER:
+					Audio.play("shot", -10.0, 0.12)
 				target.hit(1)
 				game.add_morale(team, Game.MORALE_BEACON_KILL)
 			else:
@@ -153,7 +159,7 @@ func _draw() -> void:
 		var r := RADIUS * (2.1 - i * 0.18)
 		draw_circle(Vector2.ZERO, r, Color(col, glow * (0.25 + i * 0.12)))
 
-	if type == Type.BEACON and team == Game.PLAYER:
+	if type == Type.BEACON and team == Game.PLAYER and game.show_ranges:
 		draw_arc(Vector2.ZERO, beacon_range(), 0, TAU, 64, Color(col, 0.12), 1.5, true)
 
 	var body := col.darkened(0.65)

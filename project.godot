@@ -12,9 +12,15 @@ config_version=5
 
 config/name="Glowfront"
 config/description="Stratégie temps réel tap & send : colonies de lucioles."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/menu.tscn"
+config/version="0.2.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+
+[autoload]
+
+App="*res://scripts/app.gd"
+Audio="*res://scripts/audio.gd"
 
 [display]
 
@@ -23,6 +29,10 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+
+[gui]
+
+common/drop_mouse_on_gui_input_disabled=true
 
 [input_devices]
 

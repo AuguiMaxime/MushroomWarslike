@@ -1,6 +1,9 @@
 class_name Game
 extends Node2D
-## Match controller: map, input, unit streams, morale, effects and win/lose.
+## Match controller: map, input, unit streams, morale, alliances, effects and win/lose.
+## The match comes from App.current (a campaign level or a skirmish).
+
+signal ended(victory: bool, stars: int, time: float)
 
 const NEUTRAL := 0
 const PLAYER := 1
@@ -9,9 +12,9 @@ const MAP_SIZE := Vector2(1280, 720)
 const TEAM_COLORS := [
 	Color(0.62, 0.65, 0.72),  # neutral
 	Color(0.15, 0.90, 1.00),  # player
-	Color(1.00, 0.28, 0.72),  # AI 1
-	Color(1.00, 0.68, 0.15),  # AI 2
-	Color(0.55, 1.00, 0.25),  # AI 3
+	Color(1.00, 0.28, 0.72),  # AI 2
+	Color(1.00, 0.68, 0.15),  # AI 3
+	Color(0.55, 1.00, 0.25),  # AI 4
 ]
 
 # Morale: 0..5 stars. Each star: +25% defense, +5% attack, +10% speed.
@@ -30,28 +33,14 @@ const PRISM_MAX_COUNTED := 2
 const STREAM_CHUNK := 6
 const STREAM_INTERVAL := 0.1
 
-# Map: position, team, type, level, starting units.
-const LEVEL := [
-	[Vector2(130, 360), 1, Building.Type.NEST, 2, 25],
-	[Vector2(1150, 140), 2, Building.Type.NEST, 2, 25],
-	[Vector2(1150, 580), 3, Building.Type.NEST, 2, 25],
-	[Vector2(290, 170), 0, Building.Type.NEST, 1, 6],
-	[Vector2(290, 550), 0, Building.Type.NEST, 1, 6],
-	[Vector2(450, 360), 0, Building.Type.BEACON, 1, 14],
-	[Vector2(620, 130), 0, Building.Type.NEST, 1, 12],
-	[Vector2(620, 590), 0, Building.Type.NEST, 1, 12],
-	[Vector2(660, 360), 0, Building.Type.PRISM, 1, 22],
-	[Vector2(850, 250), 0, Building.Type.NEST, 1, 10],
-	[Vector2(850, 470), 0, Building.Type.NEST, 1, 10],
-	[Vector2(990, 360), 0, Building.Type.BEACON, 1, 14],
-	[Vector2(1000, 60), 0, Building.Type.NEST, 1, 6],
-	[Vector2(1000, 660), 0, Building.Type.NEST, 1, 6],
-]
-
+var config: Dictionary
 var buildings: Array[Building] = []
 var send_ratio := 0.5
 var morale := {}
+var alliance := {}
 var over := false
+var elapsed := 0.0
+var show_ranges := true
 
 var _buildings_root: Node2D
 var _swarms_root: Node2D
@@ -91,11 +80,18 @@ func _ready() -> void:
 		_stars.append(Vector3(randf_range(-400, MAP_SIZE.x + 400), randf_range(-300, MAP_SIZE.y + 300), randf() * TAU))
 	get_viewport().size_changed.connect(_center_map)
 	_center_map()
-	start_match()
+	var cfg: Dictionary = App.current
+	if cfg.is_empty():
+		cfg = Levels.build(0)
+		App.current = cfg
+	start_match(cfg)
 
 
-func start_match() -> void:
+func start_match(cfg: Dictionary) -> void:
+	config = cfg
 	over = false
+	elapsed = 0.0
+	Engine.time_scale = 1.0
 	for b in buildings:
 		b.queue_free()
 	buildings.clear()
@@ -104,28 +100,45 @@ func start_match() -> void:
 	_streams.clear()
 	_cancel_drag()
 	morale.clear()
+	alliance.clear()
 	var teams := {}
-	for row in LEVEL:
+	for row in cfg["buildings"]:
 		var b := Building.new()
 		b.position = row[0]
 		b.setup(self, row[1], row[2], row[3], row[4])
 		_buildings_root.add_child(b)
 		buildings.append(b)
 		teams[row[1]] = true
+	var allies: Dictionary = cfg.get("allies", {})
 	_ais.clear()
 	for t: int in teams.keys():
 		morale[t] = 0.0
-		if t != NEUTRAL and t != PLAYER:
-			_ais.append(AIController.new(self, t))
+		alliance[t] = allies.get(t, 100 + t)
+	var ai: Dictionary = cfg.get("ai", {})
+	for t: int in ai.keys():
+		if teams.has(t):
+			_ais.append(AIController.new(self, t, ai[t]))
 	_hud.on_match_started()
 
 
 func _center_map() -> void:
 	var view := get_viewport_rect().size
-	position = ((view - MAP_SIZE) / 2.0).floor()
+	var s := minf(view.x / MAP_SIZE.x, view.y / MAP_SIZE.y)
+	scale = Vector2(s, s)
+	position = ((view - MAP_SIZE * s) / 2.0).floor()
 
 
 # --- Rules -----------------------------------------------------------------
+
+func are_allies(a: int, b: int) -> bool:
+	if a == NEUTRAL or b == NEUTRAL:
+		return false
+	return a == b or alliance.get(a, a) == alliance.get(b, b)
+
+
+func are_enemies(a: int, b: int) -> bool:
+	return not are_allies(a, b)
+
 
 func defense_mult(team: int) -> float:
 	if team == NEUTRAL:
@@ -159,6 +172,11 @@ func on_captured(b: Building, old_team: int) -> void:
 	add_morale(b.team, MORALE_CAPTURE)
 	add_morale(old_team, MORALE_LOSS)
 	fx_ring(b.position, team_color(b.team), Building.RADIUS * 3.0)
+	if b.team == PLAYER:
+		Audio.play("capture")
+	elif old_team == PLAYER:
+		Audio.play("lost")
+		App.vibrate(40)
 	if _hud.popup_building == b:
 		_hud.close_popup()
 
@@ -173,14 +191,16 @@ func send_units(from: Building, to: Building, count: int) -> void:
 
 
 func send_ratio_from(from: Building, to: Building) -> void:
-	send_units(from, to, maxi(1, int(floor(from.units * send_ratio))) if from.units >= 1.0 else 0)
+	if from.units < 1.0:
+		return
+	send_units(from, to, maxi(1, int(floor(from.units * send_ratio))))
 
 
 func find_enemy_swarm_in_range(b: Building, radius: float) -> Swarm:
 	var best: Swarm = null
 	var best_d := radius * radius
 	for s: Swarm in _swarms_root.get_children():
-		if s.team == b.team or s.is_queued_for_deletion():
+		if not are_enemies(s.team, b.team) or s.is_queued_for_deletion():
 			continue
 		var d := s.position.distance_squared_to(b.position)
 		if d <= best_d:
@@ -192,10 +212,21 @@ func find_enemy_swarm_in_range(b: Building, radius: float) -> Swarm:
 func incoming_enemy_units(b: Building) -> int:
 	var n := 0
 	for s: Swarm in _swarms_root.get_children():
-		if s.target == b and s.team != b.team:
+		if s.target == b and are_enemies(s.team, b.team):
 			n += s.count
 	for st in _streams:
-		if st["to"] == b and st["team"] != b.team:
+		if st["to"] == b and are_enemies(st["team"], b.team):
+			n += st["left"]
+	return n
+
+
+func incoming_units_from(b: Building, team: int) -> int:
+	var n := 0
+	for s: Swarm in _swarms_root.get_children():
+		if s.target == b and s.team == team:
+			n += s.count
+	for st in _streams:
+		if st["to"] == b and st["team"] == team:
 			n += st["left"]
 	return n
 
@@ -242,6 +273,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	if over:
 		return
+	elapsed += delta
 	_stream_timer -= delta
 	if _stream_timer <= 0.0:
 		_stream_timer = STREAM_INTERVAL
@@ -276,16 +308,36 @@ func _emit_streams() -> void:
 func _check_end() -> void:
 	var alive := playing_teams()
 	if not alive.has(PLAYER):
-		over = true
-		_hud.show_end(false)
-	elif alive.size() == 1:
-		over = true
-		_hud.show_end(true)
+		_finish(false)
+		return
+	for t in alive:
+		if are_enemies(t, PLAYER):
+			return
+	_finish(true)
+
+
+func _finish(victory: bool) -> void:
+	over = true
+	Engine.time_scale = 1.0
+	_cancel_drag()
+	var earned := 0
+	if victory:
+		var par: Array = config.get("par", [INF, INF])
+		earned = 1
+		if elapsed <= par[1]:
+			earned = 2
+		if elapsed <= par[0]:
+			earned = 3
+	var best := App.record_result(victory, earned)
+	Audio.play("victory" if victory else "defeat")
+	App.vibrate(120 if victory else 250)
+	_hud.show_end(victory, earned, elapsed, best)
+	ended.emit(victory, earned, elapsed)
 
 
 # --- Input -----------------------------------------------------------------
 
-func building_at(p: Vector2, slack := 14.0) -> Building:
+func building_at(p: Vector2, slack := 18.0) -> Building:
 	var best: Building = null
 	var best_d := INF
 	for b in buildings:
@@ -296,15 +348,19 @@ func building_at(p: Vector2, slack := 14.0) -> Building:
 	return best
 
 
+func _to_map(screen: Vector2) -> Vector2:
+	return (get_canvas_transform() * get_global_transform()).affine_inverse() * screen
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if over:
+	if over or get_tree().paused:
 		return
 	if event is InputEventScreenTouch:
 		if event.index != 0:
 			return
 		if event.pressed and _hud.is_over_ui(event.position):
 			return
-		var p := to_local(get_canvas_transform().affine_inverse() * event.position)
+		var p := _to_map(event.position)
 		if event.pressed:
 			_on_press(p)
 		else:
@@ -312,7 +368,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		if event.index != 0 or not _dragging:
 			return
-		_on_drag(to_local(get_canvas_transform().affine_inverse() * event.position))
+		_on_drag(_to_map(event.position))
 
 
 func _on_press(p: Vector2) -> void:
@@ -347,10 +403,17 @@ func _on_release(p: Vector2) -> void:
 	var is_tap := p.distance_to(_press_pos) < 18.0 and _drag_sources.size() == 1 and target == _drag_sources[0]
 	if is_tap:
 		_hud.open_popup(target)
+		Audio.play("click")
 	elif target:
+		var sent := false
+		# The last building of the drag path is the target, even if it is ours.
 		for s in _drag_sources:
-			if s != target and s.team == PLAYER:
+			if s != target and s.team == PLAYER and s.units >= 1.0:
 				send_ratio_from(s, target)
+				sent = true
+		if sent:
+			Audio.play("send")
+			App.vibrate(15)
 	_cancel_drag()
 
 
@@ -389,9 +452,8 @@ func fx_spark(p: Vector2, col: Color) -> void:
 
 
 func _draw() -> void:
-	var view := get_viewport_rect().size
-	draw_rect(Rect2(-position, view), Color(0.03, 0.04, 0.08))
-	# Faint map vignette.
+	var view := get_viewport_rect().size / scale
+	draw_rect(Rect2(-position / scale, view), UiTheme.BG)
 	draw_circle(MAP_SIZE / 2.0, 620.0, Color(0.10, 0.12, 0.22, 0.35))
 	draw_circle(MAP_SIZE / 2.0, 420.0, Color(0.12, 0.14, 0.26, 0.25))
 	for s in _stars:
