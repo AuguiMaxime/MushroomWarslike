@@ -11,6 +11,7 @@ var target: Building
 var _offsets: Array[Vector2] = []
 var _time := 0.0
 var _lateral := Vector2.ZERO
+var _dir := Vector2.RIGHT
 
 
 func setup(p_game: Game, p_team: int, p_count: int, from: Vector2, p_target: Building, lateral: float) -> void:
@@ -47,7 +48,8 @@ func _process(delta: float) -> void:
 		target.receive(team, count, game.attack_mult(team))
 		queue_free()
 		return
-	position += to_target / dist * step
+	_dir = to_target / dist
+	position += _dir * step
 	queue_redraw()
 
 
@@ -57,5 +59,6 @@ func _draw() -> void:
 		var o: Vector2 = _offsets[i]
 		var wobble := Vector2(sin(_time * 9.0 + i), cos(_time * 7.0 + i * 1.7)) * 1.5
 		var p := o + wobble
+		draw_line(p, p - _dir * 11.0, Color(col, 0.25), 3.0, true)
 		draw_circle(p, 6.0, Color(col, 0.2))
 		draw_circle(p, 3.0, col.lightened(0.45))

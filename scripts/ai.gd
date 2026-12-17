@@ -5,12 +5,13 @@ extends RefCounted
 
 ## think: seconds between decisions; margin: attack only with this much more than needed;
 ## keep: share of a garrison kept home; upgrade: chance to upgrade when rich;
-## blind: error on the enemy garrison estimate (easy AIs misjudge).
+## blind: error on the enemy garrison estimate (easy AIs misjudge);
+## grace: seconds at match start during which only neutrals are attacked.
 const PROFILES := [
-	{"name": "Facile", "think": 2.4, "margin": 1.5, "keep": 0.3, "upgrade": 0.25, "blind": 0.35, "convert": 0.0},
-	{"name": "Normal", "think": 1.5, "margin": 1.25, "keep": 0.18, "upgrade": 0.5, "blind": 0.15, "convert": 0.15},
-	{"name": "Difficile", "think": 0.95, "margin": 1.12, "keep": 0.1, "upgrade": 0.7, "blind": 0.0, "convert": 0.3},
-	{"name": "Expert", "think": 0.6, "margin": 1.05, "keep": 0.06, "upgrade": 0.85, "blind": 0.0, "convert": 0.4},
+	{"name": "Facile", "think": 2.4, "margin": 1.5, "keep": 0.3, "upgrade": 0.25, "blind": 0.35, "convert": 0.0, "grace": 25.0},
+	{"name": "Normal", "think": 1.5, "margin": 1.25, "keep": 0.18, "upgrade": 0.5, "blind": 0.15, "convert": 0.15, "grace": 18.0},
+	{"name": "Difficile", "think": 0.95, "margin": 1.12, "keep": 0.1, "upgrade": 0.7, "blind": 0.0, "convert": 0.3, "grace": 12.0},
+	{"name": "Expert", "think": 0.6, "margin": 1.05, "keep": 0.06, "upgrade": 0.85, "blind": 0.0, "convert": 0.4, "grace": 8.0},
 ]
 
 var game: Game
@@ -119,6 +120,8 @@ func _attack(mine: Array[Building]) -> void:
 	var best_need := 0.0
 	for target in game.buildings:
 		if target.team == team or (target.team != Game.NEUTRAL and game.are_allies(target.team, team)):
+			continue
+		if target.team != Game.NEUTRAL and game.elapsed < profile["grace"]:
 			continue
 		var sources := mine.duplicate()
 		sources.sort_custom(func(x: Building, y: Building) -> bool:

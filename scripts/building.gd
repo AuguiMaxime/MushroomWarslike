@@ -32,6 +32,10 @@ var highlighted := false
 var _fire_cd := 0.0
 var _time := 0.0
 var _flash := 0.0
+var _pop := 0.0
+var _prev_col := Color.WHITE
+var _col_t := 1.0
+var _shown_units := 0.0
 var _seed := randf() * TAU
 
 
@@ -41,6 +45,7 @@ func setup(p_game: Game, p_team: int, p_type: int, p_level: int, p_units: float)
 	type = p_type
 	level = p_level
 	units = p_units
+	_shown_units = p_units
 
 
 func capacity() -> int:
@@ -85,6 +90,8 @@ func try_upgrade() -> bool:
 	units -= upgrade_cost()
 	level += 1
 	_flash = 1.0
+	_pop = 1.0
+	game.fx_text(position + Vector2(0, -RADIUS - 18), "Niveau %d" % level, Game.team_color(team))
 	if team == Game.PLAYER:
 		Audio.play("upgrade")
 	game.add_morale(team, Game.MORALE_UPGRADE)
@@ -99,6 +106,8 @@ func try_convert(new_type: int) -> bool:
 	type = new_type
 	level = 1
 	_flash = 1.0
+	_pop = 1.0
+	game.fx_text(position + Vector2(0, -RADIUS - 18), TYPE_NAMES[type], Game.team_color(team))
 	if team == Game.PLAYER:
 		Audio.play("upgrade")
 	game.fx_ring(position, Game.team_color(team), RADIUS * 2.2)
@@ -115,6 +124,9 @@ func receive(from_team: int, count: int, attack_mult: float) -> void:
 	var def := units * def_mult
 	if attack > def:
 		var old_team := team
+		_prev_col = Game.team_color(old_team)
+		_col_t = 0.0
+		_pop = 1.0
 		team = from_team
 		units = (attack - def) / attack_mult
 		_flash = 1.0
@@ -122,11 +134,18 @@ func receive(from_team: int, count: int, attack_mult: float) -> void:
 	else:
 		units = (def - attack) / def_mult
 		_flash = maxf(_flash, 0.35)
+		_pop = maxf(_pop, 0.35)
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	_flash = maxf(0.0, _flash - delta * 2.5)
+	_pop = maxf(0.0, _pop - delta * 2.2)
+	_col_t = minf(1.0, _col_t + delta * 3.0)
+	# Displayed count eases toward the real one so big changes roll visibly.
+	_shown_units = lerpf(_shown_units, units, minf(1.0, delta * 12.0))
+	if absf(_shown_units - units) < 0.5:
+		_shown_units = units
 	var cap := capacity()
 	if units < cap:
 		units = minf(cap, units + production() * delta)
@@ -150,8 +169,10 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var col := Game.team_color(team)
+	var col := _prev_col.lerp(Game.team_color(team), _col_t)
 	var pulse := 0.5 + 0.5 * sin(_time * 2.2 + _seed)
+	var bounce := 1.0 + 0.22 * _pop * sin(_pop * 9.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(bounce, bounce))
 
 	# Soft glow halo (stacked translucent circles).
 	var glow := 0.10 + 0.05 * pulse + 0.35 * _flash
@@ -182,6 +203,13 @@ func _draw() -> void:
 			draw_polyline(_closed(outer), edge, 3.0, true)
 			draw_polyline(_closed(inner), Color(edge, 0.7), 2.0, true)
 
+	# Fill gauge: garrison compared to capacity.
+	if team != Game.NEUTRAL:
+		var fill := clampf(units / float(capacity()), 0.0, 1.0)
+		draw_arc(Vector2.ZERO, RADIUS + 5.0, -PI / 2.0, -PI / 2.0 + TAU, 48, Color(col, 0.12), 3.0, true)
+		if fill > 0.01:
+			draw_arc(Vector2.ZERO, RADIUS + 5.0, -PI / 2.0, -PI / 2.0 + TAU * fill, 48, Color(col, 0.55 if fill < 1.0 else 0.9), 3.0, true)
+
 	# Level pips.
 	if type != Type.PRISM:
 		for i in level:
@@ -193,7 +221,8 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, RADIUS + 9.0 + 2.0 * pulse, 0, TAU, 48, ring, 2.5, true)
 
 	var font := ThemeDB.fallback_font
-	var text := str(int(floor(units)))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var text := str(int(floor(_shown_units)))
 	var size := 22
 	var w := 80.0
 	draw_string(font, Vector2(-w / 2.0 + 1.5, 9.5), text, HORIZONTAL_ALIGNMENT_CENTER, w, size, Color(0, 0, 0, 0.6))

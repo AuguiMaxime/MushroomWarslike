@@ -41,6 +41,8 @@ var alliance := {}
 var over := false
 var elapsed := 0.0
 var show_ranges := true
+## Active tutorial gesture: "drag", "tap" or "" once done.
+var tutorial := ""
 
 var _buildings_root: Node2D
 var _swarms_root: Node2D
@@ -52,6 +54,8 @@ var _stream_timer := 0.0
 var _check_timer := 0.0
 var _time := 0.0
 var _stars: Array[Vector3] = []
+var _base_pos := Vector2.ZERO
+var _shake := 0.0
 
 # Touch state.
 var _dragging := false
@@ -90,6 +94,7 @@ func _ready() -> void:
 func start_match(cfg: Dictionary) -> void:
 	config = cfg
 	over = false
+	tutorial = cfg.get("tutorial", "")
 	elapsed = 0.0
 	Engine.time_scale = 1.0
 	for b in buildings:
@@ -125,7 +130,8 @@ func _center_map() -> void:
 	var view := get_viewport_rect().size
 	var s := minf(view.x / MAP_SIZE.x, view.y / MAP_SIZE.y)
 	scale = Vector2(s, s)
-	position = ((view - MAP_SIZE * s) / 2.0).floor()
+	_base_pos = ((view - MAP_SIZE * s) / 2.0).floor()
+	position = _base_pos
 
 
 # --- Rules -----------------------------------------------------------------
@@ -172,11 +178,13 @@ func on_captured(b: Building, old_team: int) -> void:
 	add_morale(b.team, MORALE_CAPTURE)
 	add_morale(old_team, MORALE_LOSS)
 	fx_ring(b.position, team_color(b.team), Building.RADIUS * 3.0)
+	_fx.burst(b.position, team_color(b.team))
 	if b.team == PLAYER:
 		Audio.play("capture")
 	elif old_team == PLAYER:
 		Audio.play("lost")
 		App.vibrate(40)
+		_shake = maxf(_shake, 0.35)
 	if _hud.popup_building == b:
 		_hud.close_popup()
 
@@ -271,6 +279,12 @@ func _is_alive(team: int) -> bool:
 func _process(delta: float) -> void:
 	_time += delta
 	queue_redraw()
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - delta)
+		var amp := 10.0 * _shake * _shake
+		position = _base_pos + Vector2(randf_range(-amp, amp), randf_range(-amp, amp))
+	else:
+		position = _base_pos
 	if over:
 		return
 	elapsed += delta
@@ -404,6 +418,8 @@ func _on_release(p: Vector2) -> void:
 	if is_tap:
 		_hud.open_popup(target)
 		Audio.play("click")
+		if tutorial == "tap":
+			tutorial = ""
 	elif target:
 		var sent := false
 		# The last building of the drag path is the target, even if it is ours.
@@ -412,6 +428,8 @@ func _on_release(p: Vector2) -> void:
 				send_ratio_from(s, target)
 				sent = true
 		if sent:
+			if tutorial == "drag":
+				tutorial = ""
 			Audio.play("send")
 			App.vibrate(15)
 	_cancel_drag()
@@ -449,6 +467,10 @@ func fx_shot(a: Vector2, b: Vector2, col: Color) -> void:
 
 func fx_spark(p: Vector2, col: Color) -> void:
 	_fx.spark(p, col)
+
+
+func fx_text(p: Vector2, text: String, col: Color) -> void:
+	_fx.text(p, text, col)
 
 
 func _draw() -> void:

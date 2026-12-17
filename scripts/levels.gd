@@ -19,6 +19,7 @@ const LEVELS := [
 	{
 		"name": "Éveil",
 		"hint": "Glisse ton doigt de ton Nid cyan vers un bâtiment gris pour le capturer. Le plus grand nombre gagne !",
+		"tutorial": "drag",
 		"ai": {2: 0},
 		"buildings": [
 			[Vector2(180, 400), 1, N, 1, 15],
@@ -33,6 +34,7 @@ const LEVELS := [
 	{
 		"name": "Croissance",
 		"hint": "Touche un de tes Nids pour l'améliorer : il produira plus vite et stockera plus. Chaque amélioration coûte plus cher.",
+		"tutorial": "tap",
 		"ai": {2: 0},
 		"buildings": [
 			[Vector2(160, 395), 1, N, 1, 20],
@@ -210,6 +212,7 @@ static func build(index: int) -> Dictionary:
 	return {
 		"name": "%d. %s" % [index + 1, def["name"]],
 		"hint": def["hint"],
+		"tutorial": def.get("tutorial", ""),
 		"buildings": rows,
 		"ai": ai,
 		"allies": def.get("allies", {}),

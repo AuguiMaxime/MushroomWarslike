@@ -130,6 +130,8 @@ func _ready() -> void:
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_root.add_child(_timer_label)
 
+	_apply_safe_area()
+	get_viewport().size_changed.connect(_apply_safe_area)
 	_build_intro()
 	_build_popup()
 	_build_pause()
@@ -384,3 +386,19 @@ func is_over_ui(screen_pos: Vector2) -> bool:
 		if c.visible and c.get_global_rect().has_point(screen_pos):
 			return true
 	return false
+
+
+## Keeps HUD buttons clear of notches and rounded corners on phones.
+func _apply_safe_area() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var win := Vector2(DisplayServer.window_get_size())
+	if win.x <= 0 or win.y <= 0:
+		return
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	var vp := get_viewport().get_visible_rect().size
+	var k := vp / win
+	_root.offset_left = safe.position.x * k.x
+	_root.offset_top = safe.position.y * k.y
+	_root.offset_right = -maxf(0.0, win.x - safe.end.x) * k.x
+	_root.offset_bottom = -maxf(0.0, win.y - safe.end.y) * k.y

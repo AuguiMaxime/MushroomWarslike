@@ -47,7 +47,7 @@ Les points sous un bâtiment indiquent son niveau. Les étoiles sous la barre du
   `godot --headless --fixed-fps 30 res://tools/balance_sim.tscn -- <niveau> <parties> <difficulté>`.
 
 ## Export Android
-Deux presets sont fournis dans `export_presets.cfg` : **APK (test)** pour installer sur ton
+Le guide complet est dans [docs/PLAY_STORE.md](docs/PLAY_STORE.md). Deux presets sont fournis dans `export_presets.cfg` : **APK (test)** pour installer sur ton
 téléphone, et **AAB (Play Store)** pour la Play Console. Avant le premier export :
 1. Dans l'éditeur, faire **Éditeur, puis Gérer les modèles d'export**, et télécharger ceux de la 4.7.2.
 2. Installer le SDK Android (via Android Studio) et un JDK 17, puis renseigner leurs chemins dans
