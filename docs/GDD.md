@@ -146,6 +146,6 @@ politique de confidentialité, le questionnaire de classification du contenu et 
 - Godot 4.7.2, rendu **Compatibility** (meilleure couverture Android), résolution de base
   1280×720 en paysage, étirement `canvas_items` / `expand`.
 - Tout est dessiné en code pour le prototype (`_draw`) : aucun asset à gérer pour l'instant.
-- Export Android : preset dans `export_presets.cfg` (arm64-v8a, `com.auguimaxime.ultimatefart2027`).
+- Export Android : preset dans `export_presets.cfg` (arm64-v8a, `com.auguimaxime.glowfront`).
   Pour l'export, il faut installer les templates d'export et configurer le SDK Android et un
   keystore dans l'éditeur, puis produire un **AAB** pour la Play Console.
