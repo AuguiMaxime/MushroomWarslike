@@ -1,6 +1,7 @@
 # Glowfront (titre de travail)
 
-Jeu mobile de stratégie temps réel « tap & send » inspiré de la boucle de Mushroom Wars 2.
+Jeu mobile de stratégie temps réel « tap & send » dans l'espace : envoie tes orbes
+capturer des planètes. Boucle de jeu inspirée de Mushroom Wars 2.
 Godot **4.7.2**, cible Android / Google Play. Le design est dans [docs/GDD.md](docs/GDD.md).
 
 ## Lancer le jeu
@@ -12,37 +13,50 @@ Godot **4.7.2**, cible Android / Google Play. Le design est dans [docs/GDD.md](d
 - **Campagne** : 20 niveaux en 4 chapitres (bases, duels, mêlées à 3-4, alliances).
   1 à 3 étoiles selon le temps, niveaux débloqués un par un, progression sauvegardée.
 - **Escarmouche** : carte générée, 1 à 3 adversaires, 4 difficultés, option 2 contre 2.
-- **Réglages** : sons, musique, vibrations, effacer la progression.
+- **Réglages** : vibrations, effacer la progression (sons et musique apparaissent dès qu'on en ajoute).
 - En partie : pause (et bouton retour Android), vitesse x1/x2, chrono, moral, écran de fin.
 
 ## Contrôles
-- **Glisser** d'un de tes bâtiments (cyan) vers un autre : tu envoies le % affiché en haut à gauche.
-- **Glisser en passant par plusieurs** de tes bâtiments : ils envoient tous vers la cible finale.
-- **Toucher** un de tes bâtiments : panneau Améliorer / Convertir (le coût est payé en unités).
+- **Glisser** d'une de tes planètes (cyan) vers une autre : tu envoies le % d'orbes affiché en haut à gauche.
+- **Glisser en passant par plusieurs** de tes planètes : elles envoient toutes vers la cible finale.
+- **Toucher** une de tes planètes : panneau Améliorer / Transformer (le coût est payé en orbes).
+- **Glisser dans le vide** : déplacer la carte. **Pincer** (ou molette) : zoomer.
+  En glissant une attaque vers le bord de l'écran, la carte défile.
 - Bouton **Envoi %** : 25 / 50 / 75 / 100.
 
-## Bâtiments
-| Forme | Type | Rôle |
-|---|---|---|
-| Hexagone | Nid | Produit des unités (4 niveaux) |
-| Losange | Phare | Tire sur les ennemis à portée, grosse défense (4 niveaux) |
-| Triangle | Prisme | +15 % d'attaque globale (2 Prismes max comptés) |
+## But
+Détruire tous les adversaires (ou posséder toute la carte). Tu commences avec une seule Terre.
 
-Les points sous un bâtiment indiquent son niveau. Les étoiles sous la barre du haut montrent ton moral.
+## Planètes
+| Style | Type | Rôle |
+|---|---|---|
+| Terre (océans, nuages) | Terre | Produit des orbes (4 niveaux, grossit avec le niveau) |
+| Jupiter (bandes, lunes) | Jupiter | Tourelle : ses lunes tirent sur les orbes ennemis à portée, grosse défense (4 niveaux, 1 lune par niveau) |
+| Mars (rouge) | Mars | +15 % d'attaque et +15 % de défense à tous tes orbes (2 Mars max comptées) |
+
+Transformer une planète coûte 15 orbes et joue une animation de transformation.
+Les points sous une planète indiquent son niveau, l'anneau autour sa garnison. Les étoiles sous la barre du haut montrent ton moral.
+
+## Sons
+Le jeu est muet pour l'instant. Pour en ajouter, dépose des `.wav` dans `assets/sfx/`
+(`click`, `send`, `shot`, `capture`, `lost`, `upgrade`, `victory`, `defeat`) et une musique
+`assets/music/ambient.ogg` (ou `.wav`) : ils sont branchés automatiquement.
 
 ## Code
 - `scripts/app.gd` (autoload `App`) : sauvegarde, réglages, navigation entre écrans.
-- `scripts/audio.gd` (autoload `Audio`) : sons et musique.
+- `scripts/audio.gd` (autoload `Audio`) : sons et musique, si les fichiers existent.
+- `shaders/planet.gdshader` : les planètes procédurales (Terre, Jupiter, Mars, transformation).
+- `shaders/space.gdshader`, `scripts/space_background.gd` : le fond spatial (nébuleuses, étoiles, parallaxe).
+- `scripts/space_art.gd` : ressources graphiques partagées (matériaux, halo, police grasse).
 - `scripts/levels.gd` : la campagne (chapitres, niveaux, indices, difficulté, alliances).
 - `scripts/map_gen.gd` : générateur de cartes symétriques (équitables).
 - `scripts/menu.gd`, `scripts/campaign_menu.gd` : menus.
 - `scripts/game.gd` : la partie (carte, règles, moral, alliances, tactile, victoire).
-- `scripts/building.gd` : les bâtiments (stats et équilibrage en constantes en haut du fichier).
-- `scripts/swarm.gd` : les groupes d'unités en vol.
+- `scripts/building.gd` : les planètes (stats et équilibrage en constantes en haut du fichier).
+- `scripts/swarm.gd` : les groupes d'orbes en vol (trajectoire courbe, traînée).
 - `scripts/ai.gd` : l'IA (expansion, défense, amélioration).
 - `scripts/hud.gd` : l'interface.
 - `scripts/fx.gd` : les effets visuels.
-- `tools/gen_audio.py` : génère les sons et la musique (originaux, `python3 tools/gen_audio.py`).
 - `tools/balance_sim.tscn` : simulateur d'équilibrage, une IA joue à ta place :
   `godot --headless --fixed-fps 30 res://tools/balance_sim.tscn -- <niveau> <parties> <difficulté>`.
 

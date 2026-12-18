@@ -1,11 +1,15 @@
 class_name Building
 extends Node2D
-## A capturable structure: Nest (produces), Beacon (shoots), Prism (global attack bonus).
+## A capturable planet. Earth-like (NEST) produces orbs, Jupiter-like (BEACON) is a
+## turret, Mars-like (PRISM) boosts the attack and defence of the owner's orbs.
 
 enum Type { NEST, BEACON, PRISM }
 
+## Gameplay radius (touch, arrivals). The drawn size varies with type and level.
 const RADIUS := 34.0
-const TYPE_NAMES := ["Nid", "Phare", "Prisme"]
+const TYPE_NAMES := ["Terre", "Jupiter", "Mars"]
+const TYPE_ROLES := ["produit des orbes", "tourelle", "+ attaque et défense"]
+const MORPH_TIME := 1.4
 
 const MAX_LEVEL := 4
 const NEST_CAPACITY := [30, 50, 80, 120]
@@ -36,7 +40,17 @@ var _pop := 0.0
 var _prev_col := Color.WHITE
 var _col_t := 1.0
 var _shown_units := 0.0
-var _seed := randf() * TAU
+var _seed := randf() * 10.0
+var _spin := randf() * TAU
+var _spin_speed := randf_range(0.10, 0.18)
+var _vis_radius := RADIUS
+var _morph := 1.0
+var _morph_from := 0
+var _morph_done := true
+var _planet: Sprite2D
+var _mat: ShaderMaterial
+var _over: Node2D
+var _moon_fire := -1
 
 
 func setup(p_game: Game, p_team: int, p_type: int, p_level: int, p_units: float) -> void:
@@ -46,6 +60,16 @@ func setup(p_game: Game, p_team: int, p_type: int, p_level: int, p_units: float)
 	level = p_level
 	units = p_units
 	_shown_units = p_units
+	_mat = SpaceArt.planet_material(type, _seed)
+	_planet = Sprite2D.new()
+	_planet.texture = SpaceArt.white()
+	_planet.material = _mat
+	add_child(_planet)
+	_over = Node2D.new()
+	_over.draw.connect(_draw_over)
+	add_child(_over)
+	_vis_radius = target_radius()
+	_prev_col = Game.team_color(team)
 
 
 func capacity() -> int:
@@ -76,6 +100,20 @@ func beacon_range() -> float:
 	return BEACON_RANGE[level - 1]
 
 
+## Drawn planet radius: Jupiters are big, Mars small, Earths grow with their level.
+func target_radius() -> float:
+	match type:
+		Type.BEACON:
+			return RADIUS * (0.98 + 0.07 * level)
+		Type.PRISM:
+			return RADIUS * 0.86
+	return RADIUS * (0.84 + 0.08 * level)
+
+
+func visual_radius() -> float:
+	return _vis_radius
+
+
 func can_upgrade() -> bool:
 	return type != Type.PRISM and level < MAX_LEVEL
 
@@ -91,11 +129,12 @@ func try_upgrade() -> bool:
 	level += 1
 	_flash = 1.0
 	_pop = 1.0
-	game.fx_text(position + Vector2(0, -RADIUS - 18), "Niveau %d" % level, Game.team_color(team))
+	game.fx_text(position + Vector2(0, -RADIUS - 22), "Niveau %d" % level, Game.team_color(team))
+	game.add_morale(team, Game.MORALE_UPGRADE)
 	if team == Game.PLAYER:
 		Audio.play("upgrade")
-	game.add_morale(team, Game.MORALE_UPGRADE)
 	game.fx_ring(position, Game.team_color(team), RADIUS * 2.2)
+	game.fx_burst(position, Game.team_color(team), 14, 120.0)
 	return true
 
 
@@ -103,14 +142,18 @@ func try_convert(new_type: int) -> bool:
 	if new_type == type or units < CONVERT_COST:
 		return false
 	units -= CONVERT_COST
+	# Gameplay switches at once; the planet morphs from the old look to the new one.
+	_morph_from = type if _morph >= 1.0 else (_morph_from if _morph < 0.5 else type)
 	type = new_type
 	level = 1
-	_flash = 1.0
-	_pop = 1.0
-	game.fx_text(position + Vector2(0, -RADIUS - 18), TYPE_NAMES[type], Game.team_color(team))
+	_morph = 0.0
+	_morph_done = false
+	_mat.set_shader_parameter("kind_a", _morph_from)
+	_mat.set_shader_parameter("kind_b", type)
+	game.fx_implode(position, Game.team_color(team), RADIUS * 3.2)
+	game.fx_text(position + Vector2(0, -RADIUS - 22), TYPE_NAMES[type], Game.team_color(team))
 	if team == Game.PLAYER:
 		Audio.play("upgrade")
-	game.fx_ring(position, Game.team_color(team), RADIUS * 2.2)
 	return true
 
 
@@ -134,14 +177,14 @@ func receive(from_team: int, count: int, attack_mult: float) -> void:
 	else:
 		units = (def - attack) / def_mult
 		_flash = maxf(_flash, 0.35)
-		_pop = maxf(_pop, 0.35)
+		_pop = maxf(_pop, 0.2)
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	_flash = maxf(0.0, _flash - delta * 2.5)
 	_pop = maxf(0.0, _pop - delta * 2.2)
-	_col_t = minf(1.0, _col_t + delta * 3.0)
+	_col_t = minf(1.0, _col_t + delta * 2.5)
 	# Displayed count eases toward the real one so big changes roll visibly.
 	_shown_units = lerpf(_shown_units, units, minf(1.0, delta * 12.0))
 	if absf(_shown_units - units) < 0.5:
@@ -158,86 +201,150 @@ func _process(delta: float) -> void:
 			var target := game.find_enemy_swarm_in_range(self, beacon_range())
 			if target:
 				_fire_cd = BEACON_INTERVAL[level - 1]
-				game.fx_shot(position, target.position, Game.team_color(team))
+				# Fire from the moon closest to the target.
+				var best := 0
+				for i in level:
+					if _moon_pos(i).distance_squared_to(target.position - position) < _moon_pos(best).distance_squared_to(target.position - position):
+						best = i
+				_moon_fire = best
+				game.fx_shot(position + _moon_pos(best), target.position, Game.team_color(team))
+				target.hit(1)
 				if team == Game.PLAYER:
 					Audio.play("shot", -10.0, 0.12)
-				target.hit(1)
 				game.add_morale(team, Game.MORALE_BEACON_KILL)
 			else:
 				_fire_cd = 0.1
-	queue_redraw()
+	_update_visuals(delta)
 
 
-func _draw() -> void:
+func _update_visuals(delta: float) -> void:
+	if not _morph_done:
+		_morph = minf(1.0, _morph + delta / MORPH_TIME)
+		if _morph >= 1.0:
+			_morph_done = true
+			_flash = 1.0
+			_pop = 1.0
+			game.fx_ring(position, Game.team_color(team), RADIUS * 2.6)
+			game.fx_burst(position, Game.team_color(team), 26, 200.0)
+	_vis_radius = lerpf(_vis_radius, target_radius(), minf(1.0, delta * 4.0))
+	# Planets spin faster while transforming.
+	var morph_boost := 0.0 if _morph >= 1.0 else sin(_morph * PI) * 3.0
+	_spin += delta * (_spin_speed + morph_boost)
 	var col := _prev_col.lerp(Game.team_color(team), _col_t)
+	var k := _morph * _morph * (3.0 - 2.0 * _morph)
+	_mat.set_shader_parameter("morph", k)
+	_mat.set_shader_parameter("spin", _spin)
+	_mat.set_shader_parameter("team_color", col)
+	_mat.set_shader_parameter("owned", 0.0 if team == Game.NEUTRAL else 1.0)
+	_mat.set_shader_parameter("flash", _flash)
+	var bounce := 1.0 + 0.16 * _pop * sin(_pop * 9.0)
+	var squash := 1.0 - 0.12 * sin(_morph * PI)
+	_planet.scale = Vector2.ONE * (_vis_radius * SpaceArt.PLANET_EXT * 2.0 / 4.0) * bounce * squash
+	queue_redraw()
+	_over.queue_redraw()
+
+
+func _team_col() -> Color:
+	return _prev_col.lerp(Game.team_color(team), _col_t)
+
+
+## Moons orbit Jupiter planets, one per level. Returns the offset of moon i.
+func _moon_pos(i: int) -> Vector2:
+	var a := _time * (0.9 - i * 0.12) + i * TAU / maxf(1.0, level) + _seed
+	var r := _vis_radius * (1.45 + 0.16 * i)
+	return Vector2(cos(a) * r, sin(a) * r * 0.38).rotated(-0.35)
+
+
+func _moon_behind(i: int) -> bool:
+	var a := _time * (0.9 - i * 0.12) + i * TAU / maxf(1.0, level) + _seed
+	return sin(a) < 0.0
+
+
+func _draw_moon(ci: CanvasItem, i: int) -> void:
+	var p := _moon_pos(i)
+	var col := _team_col()
+	var r := 4.5
+	if team != Game.NEUTRAL:
+		ci.draw_circle(p, r * 2.2, Color(col, 0.18))
+	ci.draw_circle(p, r, Color(0.55, 0.52, 0.5))
+	ci.draw_circle(p + Vector2(-1.2, -1.2), r * 0.62, Color(0.85, 0.83, 0.8))
+	if team != Game.NEUTRAL:
+		ci.draw_circle(p, 1.6, col.lightened(0.5))
+
+
+## Under the planet: turret range, Mars aura, moons behind the planet.
+func _draw() -> void:
+	var col := _team_col()
 	var pulse := 0.5 + 0.5 * sin(_time * 2.2 + _seed)
-	var bounce := 1.0 + 0.22 * _pop * sin(_pop * 9.0)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(bounce, bounce))
-
-	# Soft glow halo (stacked translucent circles).
-	var glow := 0.10 + 0.05 * pulse + 0.35 * _flash
-	for i in 6:
-		var r := RADIUS * (2.1 - i * 0.18)
-		draw_circle(Vector2.ZERO, r, Color(col, glow * (0.25 + i * 0.12)))
-
 	if type == Type.BEACON and team == Game.PLAYER and game.show_ranges:
-		draw_arc(Vector2.ZERO, beacon_range(), 0, TAU, 64, Color(col, 0.12), 1.5, true)
+		var rr := beacon_range()
+		var dashes := 48
+		for i in dashes:
+			if i % 2 == 0:
+				var a0 := TAU * i / dashes + _time * 0.15
+				draw_arc(Vector2.ZERO, rr, a0, a0 + TAU / dashes, 4, Color(col, 0.22), 1.5, true)
+	if type == Type.PRISM and team != Game.NEUTRAL and _morph >= 1.0:
+		# Mars radiates a slow pulse: it boosts every orb of its owner.
+		for i in 2:
+			var k := fmod(_time * 0.45 + i * 0.5, 1.0)
+			draw_arc(Vector2.ZERO, _vis_radius * (1.2 + 1.4 * k), 0, TAU, 48, Color(col, 0.35 * (1.0 - k)), 2.0, true)
+	if type == Type.BEACON and _morph >= 0.5:
+		for i in level:
+			if _moon_behind(i):
+				_draw_moon(self, i)
+	if selected or highlighted:
+		draw_circle(Vector2.ZERO, _vis_radius * 1.55, Color(1, 1, 1, 0.05 + 0.04 * pulse))
 
-	var body := col.darkened(0.65)
-	var edge := col.lightened(0.25 + 0.5 * _flash)
-	match type:
-		Type.NEST:
-			var pts := _poly(6, RADIUS, PI / 6.0)
-			draw_colored_polygon(pts, body)
-			draw_polyline(_closed(pts), edge, 3.0, true)
-		Type.BEACON:
-			var pts := _poly(4, RADIUS * 1.12, 0.0)
-			draw_colored_polygon(pts, body)
-			draw_polyline(_closed(pts), edge, 3.0, true)
-			draw_circle(Vector2(0, -RADIUS * 1.12), 4.0 + 2.0 * pulse, Color(col.lightened(0.6), 0.9))
-		Type.PRISM:
-			var spin := _time * 0.6
-			var outer := _poly(3, RADIUS * 1.1, spin)
-			var inner := _poly(3, RADIUS * 0.75, -spin + PI)
-			draw_colored_polygon(outer, body)
-			draw_polyline(_closed(outer), edge, 3.0, true)
-			draw_polyline(_closed(inner), Color(edge, 0.7), 2.0, true)
 
-	# Fill gauge: garrison compared to capacity.
+## Over the planet: transformation rings, garrison gauge, level pips, moons, count.
+func _draw_over() -> void:
+	var ci := _over
+	var col := _team_col()
+	var pulse := 0.5 + 0.5 * sin(_time * 2.2 + _seed)
+	var vr := _vis_radius
+	if type == Type.BEACON and _morph >= 0.5:
+		for i in level:
+			if not _moon_behind(i):
+				_draw_moon(ci, i)
+
+	if _morph < 1.0:
+		var k := sin(_morph * PI)
+		for i in 3:
+			var r := vr * (1.25 + 0.22 * i)
+			var a0 := _time * (4.0 - i * 1.3) * (1.0 if i % 2 == 0 else -1.0)
+			ci.draw_arc(Vector2.ZERO, r, a0, a0 + PI * 0.9, 24, Color(col.lightened(0.4), 0.8 * k), 3.0 - i * 0.6, true)
+			ci.draw_arc(Vector2.ZERO, r, a0 + PI, a0 + PI * 1.9, 24, Color(col, 0.45 * k), 2.0, true)
+
+	var gr := vr + 9.0
 	if team != Game.NEUTRAL:
 		var fill := clampf(units / float(capacity()), 0.0, 1.0)
-		draw_arc(Vector2.ZERO, RADIUS + 5.0, -PI / 2.0, -PI / 2.0 + TAU, 48, Color(col, 0.12), 3.0, true)
+		ci.draw_arc(Vector2.ZERO, gr, 0, TAU, 64, Color(col, 0.14), 3.0, true)
 		if fill > 0.01:
-			draw_arc(Vector2.ZERO, RADIUS + 5.0, -PI / 2.0, -PI / 2.0 + TAU * fill, 48, Color(col, 0.55 if fill < 1.0 else 0.9), 3.0, true)
+			var a0 := -PI / 2.0
+			ci.draw_arc(Vector2.ZERO, gr, a0, a0 + TAU * fill, 64, Color(col, 0.35), 7.0, true)
+			ci.draw_arc(Vector2.ZERO, gr, a0, a0 + TAU * fill, 64, Color(col.lightened(0.35), 0.95 if fill >= 1.0 else 0.75), 2.5, true)
+	else:
+		ci.draw_arc(Vector2.ZERO, gr, 0, TAU, 64, Color(1, 1, 1, 0.08), 1.5, true)
 
-	# Level pips.
 	if type != Type.PRISM:
 		for i in level:
-			var x := (i - (level - 1) / 2.0) * 11.0
-			draw_circle(Vector2(x, RADIUS + 12.0), 3.5, edge)
+			var x := (i - (level - 1) / 2.0) * 10.0
+			var p := Vector2(x, gr + 9.0)
+			ci.draw_circle(p, 3.6, Color(0, 0, 0, 0.5))
+			ci.draw_circle(p, 2.6, col.lightened(0.3) if team != Game.NEUTRAL else Color(1, 1, 1, 0.5))
 
 	if selected or highlighted:
-		var ring := Color(1, 1, 1, 0.85 if selected else 0.45)
-		draw_arc(Vector2.ZERO, RADIUS + 9.0 + 2.0 * pulse, 0, TAU, 48, ring, 2.5, true)
+		var ring := Color(1, 1, 1, 0.9 if selected else 0.5)
+		var r := gr + 7.0 + 2.0 * pulse
+		var segs := 4
+		for i in segs:
+			var a0 := TAU * i / segs + _time * 1.2
+			ci.draw_arc(Vector2.ZERO, r, a0, a0 + TAU / segs * 0.6, 16, ring, 2.5, true)
 
-	var font := ThemeDB.fallback_font
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var font := SpaceArt.bold_font()
 	var text := str(int(floor(_shown_units)))
 	var size := 22
-	var w := 80.0
-	draw_string(font, Vector2(-w / 2.0 + 1.5, 9.5), text, HORIZONTAL_ALIGNMENT_CENTER, w, size, Color(0, 0, 0, 0.6))
-	draw_string(font, Vector2(-w / 2.0, 8.0), text, HORIZONTAL_ALIGNMENT_CENTER, w, size, Color.WHITE)
-
-
-func _poly(sides: int, r: float, rot: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in sides:
-		var a := rot + TAU * i / sides - PI / 2.0
-		pts.append(Vector2(cos(a), sin(a)) * r)
-	return pts
-
-
-func _closed(pts: PackedVector2Array) -> PackedVector2Array:
-	var c := pts.duplicate()
-	c.append(pts[0])
-	return c
+	var w := 90.0
+	var pos := Vector2(-w / 2.0, 8.0)
+	ci.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, w, size, 7, Color(0, 0, 0, 0.75))
+	ci.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, w, size, Color.WHITE)

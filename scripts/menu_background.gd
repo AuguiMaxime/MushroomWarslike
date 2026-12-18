@@ -1,41 +1,43 @@
 class_name MenuBackground
 extends Control
-## Animated night background with drifting fireflies, shared by every menu.
+## Animated space backdrop for every menu: drifting nebulae, stars and a few planets.
 
-var _flies: Array[Dictionary] = []
+var _space: SpaceBackground
+var _planets: Array[Dictionary] = []
 var _t := 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var colors := [Game.TEAM_COLORS[1], Game.TEAM_COLORS[2], Game.TEAM_COLORS[3], Game.TEAM_COLORS[4]]
-	for i in 70:
-		_flies.append({
-			"p": Vector2(randf(), randf()),
-			"v": Vector2(randf_range(-0.01, 0.01), randf_range(-0.02, -0.004)),
-			"c": colors[i % colors.size()],
-			"ph": randf() * TAU,
-			"r": randf_range(1.5, 3.5),
-		})
+	_space = SpaceBackground.new()
+	_space.drift = Vector2(14, 4)
+	add_child(_space)
+	# kind, position (fraction of the screen), radius (fraction of height), team colour
+	var defs := [
+		[1, Vector2(0.86, 0.78), 0.30, Game.TEAM_COLORS[3]],
+		[0, Vector2(0.12, 0.22), 0.13, Game.TEAM_COLORS[1]],
+		[2, Vector2(0.20, 0.86), 0.07, Game.TEAM_COLORS[2]],
+		[0, Vector2(0.78, 0.12), 0.05, Game.TEAM_COLORS[0]],
+	]
+	for i in defs.size():
+		var d: Array = defs[i]
+		var s := Sprite2D.new()
+		s.texture = SpaceArt.white()
+		var m := SpaceArt.planet_material(d[0], 3.7 + i * 2.3)
+		m.set_shader_parameter("team_color", d[3])
+		m.set_shader_parameter("owned", 0.0 if i == 3 else 1.0)
+		s.material = m
+		add_child(s)
+		_planets.append({"node": s, "mat": m, "p": d[1], "r": d[2], "ph": randf() * TAU})
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	for f in _flies:
-		f["p"] += f["v"] * delta
-		if f["p"].y < -0.05:
-			f["p"] = Vector2(randf(), 1.05)
-		f["p"].x = wrapf(f["p"].x, -0.05, 1.05)
-	queue_redraw()
-
-
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)
-	draw_circle(size / 2.0, size.length() * 0.45, Color(0.10, 0.12, 0.22, 0.35))
-	for f in _flies:
-		var p: Vector2 = f["p"] * size + Vector2(sin(_t + f["ph"]) * 12.0, 0)
-		var a := 0.35 + 0.35 * sin(_t * 2.0 + f["ph"])
-		var c: Color = f["c"]
-		draw_circle(p, f["r"] * 3.5, Color(c, a * 0.15))
-		draw_circle(p, f["r"], Color(c.lightened(0.4), a))
+	var h := size.y
+	for pl in _planets:
+		var s: Sprite2D = pl["node"]
+		var bob := Vector2(sin(_t * 0.2 + pl["ph"]), cos(_t * 0.17 + pl["ph"])) * h * 0.008
+		s.position = pl["p"] * size + bob
+		s.scale = Vector2.ONE * (pl["r"] * h * SpaceArt.PLANET_EXT * 2.0 / 4.0)
+		pl["mat"].set_shader_parameter("spin", _t * 0.06 + pl["ph"])

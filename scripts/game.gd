@@ -1,13 +1,19 @@
 class_name Game
 extends Node2D
-## Match controller: map, input, unit streams, morale, alliances, effects and win/lose.
-## The match comes from App.current (a campaign level or a skirmish).
+## Match controller: map, camera, input, orb streams, morale, alliances, effects and
+## win/lose. The match comes from App.current (a campaign level or a skirmish).
+## Win: destroy every enemy (owning the whole map does it too).
 
 signal ended(victory: bool, stars: int, time: float)
 
 const NEUTRAL := 0
 const PLAYER := 1
+## Default map size; generated maps are bigger (config "size").
 const MAP_SIZE := Vector2(1280, 720)
+## Map height shown at the comfortable zoom (what the hand-made levels fit in).
+const VIEW_HEIGHT := 720.0
+const MAX_ZOOM_FACTOR := 1.7
+const EDGE_SCROLL := 70.0
 
 const TEAM_COLORS := [
 	Color(0.62, 0.65, 0.72),  # neutral
@@ -27,6 +33,7 @@ const MORALE_LOSS := -0.35
 const MORALE_UPGRADE := 0.15
 const MORALE_BEACON_KILL := 0.01
 
+## Each Mars planet gives its owner +15 % orb attack and +15 % defence (2 counted).
 const PRISM_BONUS := 0.15
 const PRISM_MAX_COUNTED := 2
 
@@ -43,6 +50,7 @@ var elapsed := 0.0
 var show_ranges := true
 ## Active tutorial gesture: "drag", "tap" or "" once done.
 var tutorial := ""
+var map_size := MAP_SIZE
 
 var _buildings_root: Node2D
 var _swarms_root: Node2D
@@ -53,15 +61,26 @@ var _streams: Array[Dictionary] = []
 var _stream_timer := 0.0
 var _check_timer := 0.0
 var _time := 0.0
-var _stars: Array[Vector3] = []
+var _space: SpaceBackground
 var _base_pos := Vector2.ZERO
 var _shake := 0.0
+
+# Camera: map point at the screen centre, and zoom (screen px per map unit).
+var _cam := MAP_SIZE / 2.0
+var _zoom := 1.0
+var _cam_target := Vector2.ZERO
+var _cam_intro := 0.0
 
 # Touch state.
 var _dragging := false
 var _drag_sources: Array[Building] = []
 var _drag_pos := Vector2.ZERO
 var _press_pos := Vector2.ZERO
+var _drag_screen := Vector2.ZERO
+var _touches := {}
+var _panning := false
+var _pinch_dist := 0.0
+var _pinch_zoom := 1.0
 
 
 static func team_color(team: int) -> Color:
@@ -70,9 +89,12 @@ static func team_color(team: int) -> Color:
 
 func _ready() -> void:
 	randomize()
+	_space = SpaceBackground.new()
+	add_child(_space)
 	_buildings_root = Node2D.new()
 	add_child(_buildings_root)
 	_swarms_root = Node2D.new()
+	_swarms_root.material = SpaceArt.additive()
 	add_child(_swarms_root)
 	_fx = GameFx.new()
 	_fx.game = self
@@ -80,10 +102,7 @@ func _ready() -> void:
 	_hud = Hud.new()
 	_hud.game = self
 	add_child(_hud)
-	for i in 90:
-		_stars.append(Vector3(randf_range(-400, MAP_SIZE.x + 400), randf_range(-300, MAP_SIZE.y + 300), randf() * TAU))
-	get_viewport().size_changed.connect(_center_map)
-	_center_map()
+	get_viewport().size_changed.connect(_apply_camera)
 	var cfg: Dictionary = App.current
 	if cfg.is_empty():
 		cfg = Levels.build(0)
@@ -95,6 +114,7 @@ func start_match(cfg: Dictionary) -> void:
 	config = cfg
 	over = false
 	tutorial = cfg.get("tutorial", "")
+	map_size = cfg.get("size", MAP_SIZE)
 	elapsed = 0.0
 	Engine.time_scale = 1.0
 	for b in buildings:
@@ -123,15 +143,95 @@ func start_match(cfg: Dictionary) -> void:
 	for t: int in ai.keys():
 		if teams.has(t):
 			_ais.append(AIController.new(self, t, ai[t]))
+	_reset_camera()
 	_hud.on_match_started()
 
 
-func _center_map() -> void:
+# --- Camera ----------------------------------------------------------------
+
+func _comfort_zoom() -> float:
+	return get_viewport_rect().size.y / VIEW_HEIGHT
+
+
+func _fit_zoom() -> float:
 	var view := get_viewport_rect().size
-	var s := minf(view.x / MAP_SIZE.x, view.y / MAP_SIZE.y)
-	scale = Vector2(s, s)
-	_base_pos = ((view - MAP_SIZE * s) / 2.0).floor()
+	return minf(view.x / map_size.x, view.y / map_size.y)
+
+
+func _min_zoom() -> float:
+	return minf(_fit_zoom(), _comfort_zoom())
+
+
+func _max_zoom() -> float:
+	return _comfort_zoom() * MAX_ZOOM_FACTOR
+
+
+## Starts on the player's home planet, then glides to the match view.
+func _reset_camera() -> void:
+	_zoom = maxf(_fit_zoom(), _comfort_zoom() * 0.8)
+	_zoom = minf(_zoom, _max_zoom())
+	var home := map_size / 2.0
+	for b in buildings:
+		if b.team == PLAYER:
+			home = b.position
+			break
+	_cam_target = _clamped_cam(home.lerp(map_size / 2.0, 0.35), _zoom)
+	_cam = _clamped_cam(home, _zoom * 1.25)
+	_cam_intro = 1.0
+	_apply_camera()
+
+
+func _clamped_cam(c: Vector2, z: float) -> Vector2:
+	var half := get_viewport_rect().size / z / 2.0
+	var margin := 90.0
+	var res := c
+	for axis in 2:
+		var lo: float = half[axis] - margin
+		var hi: float = map_size[axis] - half[axis] + margin
+		res[axis] = map_size[axis] / 2.0 if lo > hi else clampf(c[axis], lo, hi)
+	return res
+
+
+func _apply_camera() -> void:
+	_zoom = clampf(_zoom, _min_zoom(), _max_zoom())
+	_cam = _clamped_cam(_cam, _zoom)
+	var view := get_viewport_rect().size
+	scale = Vector2(_zoom, _zoom)
+	_base_pos = view / 2.0 - _cam * _zoom
 	position = _base_pos
+	if _space:
+		_space.cam = _cam
+		_space.zoom = _zoom / _comfort_zoom()
+
+
+## Zooms keeping the map point under `screen` fixed.
+func _zoom_at(screen: Vector2, new_zoom: float) -> void:
+	var before := _to_map(screen)
+	_zoom = clampf(new_zoom, _min_zoom(), _max_zoom())
+	var view := get_viewport_rect().size
+	_cam = before - (screen - view / 2.0) / _zoom
+	_cam_intro = 0.0
+	_apply_camera()
+
+
+func _update_camera(delta: float) -> void:
+	if _cam_intro > 0.0:
+		_cam_intro = maxf(0.0, _cam_intro - delta * 0.8)
+		_cam = _cam.lerp(_cam_target, minf(1.0, delta * 2.5))
+	# Dragging toward a screen edge scrolls the map.
+	if _dragging:
+		var view := get_viewport_rect().size
+		var push := Vector2.ZERO
+		for axis in 2:
+			if _drag_screen[axis] < EDGE_SCROLL:
+				push[axis] = -(1.0 - _drag_screen[axis] / EDGE_SCROLL)
+			elif _drag_screen[axis] > view[axis] - EDGE_SCROLL:
+				push[axis] = 1.0 - (view[axis] - _drag_screen[axis]) / EDGE_SCROLL
+		if push != Vector2.ZERO:
+			_cam += push * 700.0 * delta / _zoom
+			_apply_camera()
+			_on_drag(_to_map(_drag_screen))
+	_apply_camera()
 
 
 # --- Rules -----------------------------------------------------------------
@@ -149,15 +249,19 @@ func are_enemies(a: int, b: int) -> bool:
 func defense_mult(team: int) -> float:
 	if team == NEUTRAL:
 		return 1.0
-	return 1.0 + MORALE_DEF_PER_STAR * stars(team)
+	return 1.0 + PRISM_BONUS * _prism_count(team) + MORALE_DEF_PER_STAR * stars(team)
 
 
 func attack_mult(team: int) -> float:
+	return 1.0 + PRISM_BONUS * _prism_count(team) + MORALE_ATK_PER_STAR * stars(team)
+
+
+func _prism_count(team: int) -> int:
 	var prisms := 0
 	for b in buildings:
 		if b.team == team and b.type == Building.Type.PRISM:
 			prisms += 1
-	return 1.0 + PRISM_BONUS * mini(prisms, PRISM_MAX_COUNTED) + MORALE_ATK_PER_STAR * stars(team)
+	return mini(prisms, PRISM_MAX_COUNTED)
 
 
 func speed_mult(team: int) -> float:
@@ -178,7 +282,7 @@ func on_captured(b: Building, old_team: int) -> void:
 	add_morale(b.team, MORALE_CAPTURE)
 	add_morale(old_team, MORALE_LOSS)
 	fx_ring(b.position, team_color(b.team), Building.RADIUS * 3.0)
-	_fx.burst(b.position, team_color(b.team))
+	_fx.burst(b.position, team_color(b.team), 24, 190.0)
 	if b.team == PLAYER:
 		Audio.play("capture")
 	elif old_team == PLAYER:
@@ -278,7 +382,7 @@ func _is_alive(team: int) -> bool:
 
 func _process(delta: float) -> void:
 	_time += delta
-	queue_redraw()
+	_update_camera(delta)
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta)
 		var amp := 10.0 * _shake * _shake
@@ -311,7 +415,7 @@ func _emit_streams() -> void:
 		st["left"] -= n
 		var lane: int = st["lane"]
 		st["lane"] = lane + 1
-		var lateral: float = [0.0, -10.0, 10.0][lane % 3]
+		var lateral: float = [0.0, -14.0, 14.0][lane % 3]
 		var s := Swarm.new()
 		s.setup(self, st["team"], n, st["from"], to, lateral)
 		_swarms_root.add_child(s)
@@ -369,20 +473,67 @@ func _to_map(screen: Vector2) -> Vector2:
 func _unhandled_input(event: InputEvent) -> void:
 	if over or get_tree().paused:
 		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_at(event.position, _zoom * 1.1)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_at(event.position, _zoom / 1.1)
+		return
 	if event is InputEventScreenTouch:
-		if event.index != 0:
+		if event.pressed:
+			if _touches.is_empty() and _hud.is_over_ui(event.position):
+				return
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+		if _touches.size() >= 2:
+			_start_pinch()
 			return
-		if event.pressed and _hud.is_over_ui(event.position):
+		if _pinch_dist > 0.0:
+			# Lifting one finger of a pinch ends it without sending anything.
+			if _touches.is_empty():
+				_pinch_dist = 0.0
 			return
 		var p := _to_map(event.position)
+		_drag_screen = event.position
 		if event.pressed:
 			_on_press(p)
 		else:
+			_panning = false
 			_on_release(p)
 	elif event is InputEventScreenDrag:
-		if event.index != 0 or not _dragging:
+		if not _touches.has(event.index):
 			return
+		_touches[event.index] = event.position
+		if _pinch_dist > 0.0:
+			_update_pinch()
+			return
+		if _panning:
+			_cam -= event.relative / _zoom
+			_cam_intro = 0.0
+			_apply_camera()
+			return
+		if not _dragging:
+			return
+		_drag_screen = event.position
 		_on_drag(_to_map(event.position))
+
+
+func _start_pinch() -> void:
+	_cancel_drag()
+	_panning = false
+	var pts: Array = _touches.values()
+	_pinch_dist = maxf(1.0, (pts[0] as Vector2).distance_to(pts[1]))
+	_pinch_zoom = _zoom
+
+
+func _update_pinch() -> void:
+	var pts: Array = _touches.values()
+	if pts.size() < 2:
+		return
+	var a: Vector2 = pts[0]
+	var b: Vector2 = pts[1]
+	_zoom_at((a + b) / 2.0, _pinch_zoom * a.distance_to(b) / _pinch_dist)
 
 
 func _on_press(p: Vector2) -> void:
@@ -394,6 +545,9 @@ func _on_press(p: Vector2) -> void:
 		b.selected = true
 		_drag_pos = p
 		_press_pos = p
+	else:
+		# Empty space or someone else's planet: one finger pans the map.
+		_panning = true
 
 
 func _on_drag(p: Vector2) -> void:
@@ -473,11 +627,13 @@ func fx_text(p: Vector2, text: String, col: Color) -> void:
 	_fx.text(p, text, col)
 
 
-func _draw() -> void:
-	var view := get_viewport_rect().size / scale
-	draw_rect(Rect2(-position / scale, view), UiTheme.BG)
-	draw_circle(MAP_SIZE / 2.0, 620.0, Color(0.10, 0.12, 0.22, 0.35))
-	draw_circle(MAP_SIZE / 2.0, 420.0, Color(0.12, 0.14, 0.26, 0.25))
-	for s in _stars:
-		var a := 0.15 + 0.25 * (0.5 + 0.5 * sin(_time * 1.3 + s.z))
-		draw_circle(Vector2(s.x, s.y), 1.6, Color(0.8, 0.95, 1.0, a))
+func fx_burst(p: Vector2, col: Color, n := 18, speed := 160.0) -> void:
+	_fx.burst(p, col, n, speed)
+
+
+func fx_implode(p: Vector2, col: Color, radius: float) -> void:
+	_fx.implode(p, col, radius)
+
+
+func fx_impact(p: Vector2, col: Color, n: int, friendly: bool) -> void:
+	_fx.impact(p, col, n, friendly)

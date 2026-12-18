@@ -49,13 +49,16 @@ class PowerBar extends Control:
 			teams.append(t)
 			totals.append(n)
 			sum += n
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(Vector2(-3, -3), size + Vector2(6, 6)), Color(0, 0, 0, 0.5))
 		if sum > 0:
 			var x := 0.0
 			for i in teams.size():
 				var w := size.x * totals[i] / sum
-				draw_rect(Rect2(x, 0, w, size.y), Color(Game.team_color(teams[i]), 0.85))
+				var c := Game.team_color(teams[i])
+				draw_rect(Rect2(x, 0, w, size.y), Color(c, 0.9))
+				draw_rect(Rect2(x, 0, w, size.y * 0.4), Color(c.lightened(0.5), 0.5))
 				x += w
+		draw_rect(Rect2(Vector2(-3, -3), size + Vector2(6, 6)), Color(UiTheme.ACCENT, 0.35), false, 1.5)
 		var stars := game.stars(Game.PLAYER)
 		for i in int(Game.MORALE_MAX):
 			var c := Vector2(size.x / 2.0 + (i - 2) * 22.0, size.y + 16.0)
@@ -168,11 +171,11 @@ func _build_popup() -> void:
 	_popup_title = Label.new()
 	_popup_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_popup_title)
-	_upgrade_button = UiTheme.button("", Vector2(240, 58))
+	_upgrade_button = UiTheme.button("", Vector2(300, 58))
 	_upgrade_button.pressed.connect(_on_upgrade)
 	vb.add_child(_upgrade_button)
 	for t in Building.Type.values():
-		var b := UiTheme.button("", Vector2(240, 58))
+		var b := UiTheme.button("", Vector2(300, 58))
 		b.pressed.connect(_on_convert.bind(t))
 		vb.add_child(b)
 		_convert_buttons.append(b)
@@ -189,7 +192,7 @@ func _build_pause() -> void:
 	restart.pressed.connect(func() -> void: App.restart())
 	vb.add_child(restart)
 	var ranges := CheckButton.new()
-	ranges.text = "Portée des Phares"
+	ranges.text = "Portée des tourelles"
 	ranges.button_pressed = game.show_ranges
 	ranges.toggled.connect(func(on: bool) -> void: game.show_ranges = on)
 	vb.add_child(ranges)
@@ -242,8 +245,8 @@ func on_match_started() -> void:
 	_speed_button.text = "x1"
 	_intro_title.text = game.config.get("name", "")
 	var hint: String = game.config.get("hint", "")
-	_intro_text.text = hint
-	_intro_text.visible = hint != ""
+	var goal := "Objectif : détruis tes adversaires ou prends toutes les planètes."
+	_intro_text.text = goal if hint == "" else hint + "\n\n" + goal
 	_intro_panel.visible = true
 	_intro_panel.reset_size()
 	get_tree().paused = true
@@ -324,7 +327,7 @@ func _process(_delta: float) -> void:
 func _refresh_popup() -> void:
 	var b := popup_building
 	var type_name: String = Building.TYPE_NAMES[b.type]
-	_popup_title.text = "%s  niv. %d" % [type_name, b.level] if b.type != Building.Type.PRISM else type_name
+	_popup_title.text = ("%s  niv. %d" % [type_name, b.level] if b.type != Building.Type.PRISM else type_name) + "\n" + Building.TYPE_ROLES[b.type]
 	if b.can_upgrade():
 		_upgrade_button.text = "Améliorer (%d)" % b.upgrade_cost()
 		_upgrade_button.disabled = b.units < b.upgrade_cost()
@@ -334,12 +337,12 @@ func _refresh_popup() -> void:
 	for t in _convert_buttons.size():
 		var btn := _convert_buttons[t]
 		btn.visible = t != b.type
-		btn.text = "→ %s (%d)" % [Building.TYPE_NAMES[t], Building.CONVERT_COST]
+		btn.text = "Transformer en %s (%d)" % [Building.TYPE_NAMES[t], Building.CONVERT_COST]
 		btn.disabled = b.units < Building.CONVERT_COST
 	_popup.reset_size()
 	var view := get_viewport().get_visible_rect().size
 	var anchor := game.position + b.position * game.scale
-	var r := Building.RADIUS * game.scale.x
+	var r := (b.visual_radius() + 14.0) * game.scale.x
 	var pos := anchor + Vector2(r + 24, -_popup.size.y / 2.0)
 	if pos.x + _popup.size.x > view.x - 8:
 		pos.x = anchor.x - r - 24 - _popup.size.x
