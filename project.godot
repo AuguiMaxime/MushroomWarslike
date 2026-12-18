@@ -11,9 +11,9 @@ config_version=5
 [application]
 
 config/name="Glowfront"
-config/description="Stratégie temps réel tap & send : colonies de lucioles."
+config/description="Stratégie temps réel tap & send : conquête de planètes dans l'espace."
 run/main_scene="res://scenes/menu.tscn"
-config/version="0.2.0"
+config/version="0.3.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.png"
 boot_splash/bg_color=Color(0.03, 0.04, 0.08, 1)

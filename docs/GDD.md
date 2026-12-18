@@ -34,7 +34,28 @@ Sources : [Wikipedia – Mushroom Wars 2](https://en.wikipedia.org/wiki/Mushroom
 
 ---
 
-## 2. Notre univers (proposition, à valider)
+## 2. Notre univers : l'espace (validé par Max, 18 déc. 2026)
+
+Les camps se disputent un grand espace rempli de planètes et s'envoient des **orbes** lumineux.
+Une partie commence avec **une seule Terre**. But : détruire l'adversaire ou posséder toute la carte.
+
+| Planète | Ancien nom | Rôle |
+|---|---|---|
+| **Terre** (océans, continents, nuages, lumières des villes la nuit) | Nid | Produit des orbes, grossit avec le niveau |
+| **Jupiter** (bandes, grande tache, lunes qui tirent) | Phare | Tourelle, grosse défense, 1 lune par niveau |
+| **Mars** (rouge, calottes) | Prisme | +15 % d'attaque **et** +15 % de défense à tous les orbes du camp (2 max) |
+
+- Planètes et fond (nébuleuses, étoiles en parallaxe) sont procéduraux (shaders), sans image.
+- Les orbes volent en arc avec une traînée de comète, l'impact fait une étincelle.
+- Transformer une planète joue une animation : particules aspirées, anneaux d'énergie, la
+  surface se dissout de l'ancien type vers le nouveau, puis onde de choc.
+- Cartes générées plus grandes (×1,3 à ×1,6) avec beaucoup plus de planètes : on glisse pour
+  déplacer la carte et on pince pour zoomer.
+- Pas de son pour le moment (Max les ajoutera).
+
+La section suivante (lucioles) est l'ancienne proposition, remplacée par l'espace.
+
+## 2 bis. Ancienne proposition : lucioles (abandonnée)
 
 **Pitch :** des colonies de lucioles se disputent une forêt nocturne. Chaque camp a sa couleur
 de lumière. Capturer un bâtiment, c'est l'**allumer** à sa couleur. La carte finit littéralement

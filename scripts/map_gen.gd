@@ -2,17 +2,11 @@ class_name MapGen
 extends RefCounted
 ## Deterministic, fair map generator. Neutral layouts are mirrored so that every
 ## start has the same surroundings (point symmetry for 2 players, axis symmetry
-## for 3, both axes for 4).
+## for 3, both axes for 4). Option "scale" makes a bigger map (size = BASE * scale):
+## planets keep their spacing, so a bigger map holds more of them.
 
-const MAP := Vector2(1280, 720)
-const MIN_X := 80.0
-const MAX_X := 1200.0
-const MIN_Y := 120.0
-const MAX_Y := 670.0
+const BASE := Vector2(1280, 720)
 const MIN_DIST := 125.0
-const CY := (MIN_Y + MAX_Y) / 2.0
-const RX := (MAX_X - MIN_X) / 2.0
-const RY := (MAX_Y - MIN_Y) / 2.0
 
 const STARTS := {
 	2: [Vector2(140, 435), Vector2(1140, 355)],
@@ -23,11 +17,40 @@ const STARTS := {
 
 ## Returns building rows: [position, team, type, level, units].
 ## `teams` lists the team id of each start, player first.
+static var MAP := BASE
+static var MIN_X := 80.0
+static var MAX_X := 1200.0
+static var MIN_Y := 120.0
+static var MAX_Y := 670.0
+static var CY := 395.0
+static var RX := 560.0
+static var RY := 275.0
+
+
+static func map_size(scale: float) -> Vector2:
+	return (BASE * scale).round()
+
+
+static func _set_scale(k: float) -> void:
+	MAP = map_size(k)
+	MIN_X = 80.0 * k
+	MAX_X = MAP.x - 80.0 * k
+	MIN_Y = 120.0 * k
+	MAX_Y = MAP.y - 50.0 * k
+	CY = (MIN_Y + MAX_Y) / 2.0
+	RX = (MAX_X - MIN_X) / 2.0
+	RY = (MAX_Y - MIN_Y) / 2.0
+
+
 static func generate(seed: int, teams: Array, neutral_pairs: int, opts := {}) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
+	var k: float = opts.get("scale", 1.0)
+	_set_scale(k)
 	var players := teams.size()
-	var starts: Array = STARTS[players]
+	var starts: Array = []
+	for p: Vector2 in STARTS[players]:
+		starts.append(p * k)
 	var start_level: int = opts.get("start_level", 2)
 	var start_units: int = opts.get("start_units", 25)
 	var richness: float = opts.get("richness", 1.0)
@@ -54,7 +77,7 @@ static func generate(seed: int, teams: Array, neutral_pairs: int, opts := {}) ->
 
 	var placed := 0
 	var attempts := 0
-	while placed < neutral_pairs and attempts < 4000:
+	while placed < neutral_pairs and attempts < 6000:
 		attempts += 1
 		var p := _sample(rng, players)
 		var group := _mirror(p, players)
@@ -84,7 +107,7 @@ static func generate(seed: int, teams: Array, neutral_pairs: int, opts := {}) ->
 			type = Building.Type.BEACON
 		var level := 2 if type != Building.Type.PRISM and rng.randf() < upgraded_share else 1
 		# Buildings near a start are cheaper, the ones far away are richer.
-		var near: float = starts[0].distance_to(p) / 1100.0
+		var near: float = starts[0].distance_to(p) / (1100.0 * k)
 		var units := int(round((4.0 + rng.randf_range(0.0, 8.0) + near * 14.0) * richness))
 		if type == Building.Type.BEACON:
 			units += 4

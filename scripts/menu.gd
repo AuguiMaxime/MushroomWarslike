@@ -41,11 +41,16 @@ func _show(panel: VBoxContainer) -> void:
 
 
 func _build_main() -> void:
-	var title := UiTheme.label("GLOWFRONT", 84, UiTheme.ACCENT)
-	title.add_theme_constant_override("outline_size", 10)
-	title.add_theme_color_override("font_outline_color", Color(UiTheme.ACCENT, 0.18))
+	var title := UiTheme.label("GLOWFRONT", 92, Color(0.85, 0.98, 1.0))
+	title.add_theme_font_override("font", SpaceArt.bold_font())
+	title.add_theme_constant_override("outline_size", 18)
+	title.add_theme_color_override("font_outline_color", Color(UiTheme.ACCENT, 0.28))
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 0)
+	title.add_theme_constant_override("shadow_outline_size", 40)
+	title.add_theme_color_override("font_shadow_color", Color(0.6, 0.2, 1.0, 0.25))
 	_main.add_child(title)
-	_main.add_child(UiTheme.label("Allume la forêt à tes couleurs", 22, Color(1, 1, 1, 0.6)))
+	_main.add_child(UiTheme.label("Conquiers la galaxie, une planète à la fois", 22, Color(1, 1, 1, 0.65)))
 	_main.add_child(_spacer(20))
 	var stars := App.total_stars()
 	var campaign := UiTheme.button("Campagne   ★ %d / %d" % [stars, Levels.count() * 3], Vector2(380, 76))
@@ -98,6 +103,9 @@ func _refresh_skirmish() -> void:
 func _build_settings() -> void:
 	_settings.add_child(UiTheme.label("Réglages", 48, UiTheme.ACCENT))
 	for pair in [["sfx", "Effets sonores"], ["music", "Musique"], ["vibration", "Vibrations"]]:
+		# Sound settings only show once sounds have been added to the project.
+		if (pair[0] == "sfx" and not Audio.has_sfx()) or (pair[0] == "music" and not Audio.has_music()):
+			continue
 		var cb := CheckButton.new()
 		cb.text = pair[1]
 		cb.button_pressed = App.settings[pair[0]]

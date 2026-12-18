@@ -2,23 +2,26 @@ class_name Levels
 extends RefCounted
 ## Campaign definition: 4 chapters of 5 levels.
 ## Difficulty: 0 easy, 1 normal, 2 hard, 3 expert (see AIController.PROFILES).
+## Planets: N = Terre (produces orbs), B = Jupiter (turret), P = Mars (+attack/defence).
 
 const N := Building.Type.NEST
 const B := Building.Type.BEACON
 const P := Building.Type.PRISM
 
 const CHAPTERS := [
-	{"name": "Premières lueurs", "subtitle": "Apprendre les bases"},
+	{"name": "Premier contact", "subtitle": "Apprendre les bases"},
 	{"name": "Duel", "subtitle": "Un adversaire de plus en plus coriace"},
 	{"name": "Mêlée", "subtitle": "Chacun pour soi"},
 	{"name": "Alliances", "subtitle": "Équipes et coalitions"},
 ]
+## Map scale of generated levels, per chapter (1 = 1280x720).
+const CHAPTER_SCALE := [1.3, 1.45, 1.6, 1.6]
 
 const LEVELS := [
 	# --- Chapter 1: tutorial -------------------------------------------------
 	{
-		"name": "Éveil",
-		"hint": "Glisse ton doigt de ton Nid cyan vers un bâtiment gris pour le capturer. Le plus grand nombre gagne !",
+		"name": "Décollage",
+		"hint": "Glisse ton doigt de ta planète cyan vers une planète grise pour envoyer tes orbes et la capturer. Le plus grand nombre gagne !",
 		"tutorial": "drag",
 		"ai": {2: 0},
 		"buildings": [
@@ -33,7 +36,7 @@ const LEVELS := [
 	},
 	{
 		"name": "Croissance",
-		"hint": "Touche un de tes Nids pour l'améliorer : il produira plus vite et stockera plus. Chaque amélioration coûte plus cher.",
+		"hint": "Touche une de tes Terres pour l'améliorer : elle produira plus d'orbes et en stockera plus. Chaque amélioration coûte plus cher.",
 		"tutorial": "tap",
 		"ai": {2: 0},
 		"buildings": [
@@ -48,8 +51,8 @@ const LEVELS := [
 		],
 	},
 	{
-		"name": "Phares",
-		"hint": "Les Phares (losanges) tirent sur les ennemis proches et défendent mieux. Touche un de tes bâtiments pour le transformer.",
+		"name": "Géantes",
+		"hint": "Les planètes Jupiter sont des tourelles : leurs lunes tirent sur les orbes ennemis proches, et elles défendent mieux. Touche une de tes planètes pour la transformer.",
 		"ai": {2: 0},
 		"buildings": [
 			[Vector2(150, 395), 1, N, 2, 20],
@@ -65,8 +68,8 @@ const LEVELS := [
 		],
 	},
 	{
-		"name": "Prismes",
-		"hint": "Chaque Prisme (triangle) donne +15 % d'attaque à toute ton armée (2 au maximum). Garde-les à l'arrière.",
+		"name": "Planète rouge",
+		"hint": "Chaque planète Mars donne +15 % d'attaque et +15 % de défense à tous tes orbes (2 au maximum). Garde-les à l'arrière.",
 		"ai": {2: 0},
 		"buildings": [
 			[Vector2(150, 395), 1, N, 2, 22],
@@ -84,32 +87,32 @@ const LEVELS := [
 	},
 	{
 		"name": "Moral",
-		"hint": "Capturer et améliorer fait monter ton moral (étoiles en haut) : plus de défense, d'attaque et de vitesse. Perdre un bâtiment le fait baisser.",
+		"hint": "Capturer et améliorer fait monter ton moral (étoiles en haut) : plus de défense, d'attaque et de vitesse. Perdre une planète le fait baisser. La carte est grande : glisse dans le vide pour la parcourir, pince pour zoomer.",
 		"ai": {2: 1},
 		"gen": [105, 5, {"richness": 0.9, "player_units": 35}],
 	},
 	# --- Chapter 2: duels ----------------------------------------------------
 	{
 		"name": "Vagues",
-		"hint": "Le bouton Envoi règle la part des unités envoyées. À 25 %, tu envoies des vagues successives sans vider tes bâtiments.",
+		"hint": "Le bouton Envoi règle la part des orbes envoyés. À 25 %, tu envoies des vagues successives sans vider tes planètes.",
 		"ai": {2: 1},
 		"gen": [206, 5, {}],
 	},
 	{
 		"name": "Carrefour",
-		"hint": "Beaucoup de Phares ici. Attaque-les avec assez d'unités : ils défendent ×1,5 et plus.",
+		"hint": "Beaucoup de Jupiter ici. Attaque-les avec assez d'orbes : elles défendent ×1,5 et plus.",
 		"ai": {2: 1},
 		"gen": [207, 6, {"beacon_share": 0.35}],
 	},
 	{
 		"name": "Forteresse",
-		"hint": "Glisse en passant par plusieurs de tes bâtiments : ils attaquent tous la cible finale en même temps.",
+		"hint": "Glisse en passant par plusieurs de tes planètes : elles attaquent toutes la cible finale en même temps.",
 		"ai": {2: 1},
 		"gen": [208, 5, {"upgraded_share": 0.5, "richness": 1.4}],
 	},
 	{
 		"name": "Course",
-		"hint": "Neutres faibles et adversaire rapide : étends-toi vite !",
+		"hint": "Planètes neutres faibles et adversaire rapide : étends-toi vite !",
 		"ai": {2: 2},
 		"gen": [209, 7, {"richness": 0.6}],
 	},
@@ -121,7 +124,7 @@ const LEVELS := [
 	},
 	# --- Chapter 3: free-for-all ---------------------------------------------
 	{
-		"name": "Trois lueurs",
+		"name": "Trois empires",
 		"hint": "Tes adversaires se battent aussi entre eux. Laisse-les s'affaiblir, puis frappe.",
 		"ai": {2: 0, 3: 1},
 		"gen": [311, 4, {"player_units": 35}],
@@ -134,12 +137,12 @@ const LEVELS := [
 	},
 	{
 		"name": "Quatre coins",
-		"hint": "Quatre colonies, une seule survivra.",
+		"hint": "Quatre empires, un seul survivra.",
 		"ai": {2: 1, 3: 1, 4: 1},
 		"gen": [413, 3, {"player_level": 3}],
 	},
 	{
-		"name": "Nuit blanche",
+		"name": "Ceinture d'astéroïdes",
 		"hint": "",
 		"ai": {2: 2, 3: 2},
 		"gen": [314, 5, {"beacon_share": 0.35, "richness": 1.2, "player_level": 3}],
@@ -160,7 +163,7 @@ const LEVELS := [
 	},
 	{
 		"name": "Coalition",
-		"hint": "Les deux adversaires se sont alliés contre toi. Défends-toi avec des Phares.",
+		"hint": "Les deux adversaires se sont alliés contre toi. Défends-toi avec des Jupiter.",
 		"ai": {2: 0, 3: 0},
 		"allies": {2: 2, 3: 2},
 		"gen": [317, 5, {"beacon_share": 0.3, "player_level": 3, "player_units": 60}],
@@ -180,7 +183,7 @@ const LEVELS := [
 		"gen": [321, 6, {"richness": 0.7, "player_level": 3, "player_units": 60}],
 	},
 	{
-		"name": "Aube",
+		"name": "Supernova",
 		"hint": "Dernière bataille : trois adversaires redoutables.",
 		"ai": {2: 2, 3: 2, 4: 2},
 		"gen": [420, 4, {"richness": 1.1, "player_level": 3}],
@@ -201,19 +204,26 @@ static func build(index: int) -> Dictionary:
 	var def: Dictionary = LEVELS[index]
 	var ai: Dictionary = def["ai"]
 	var rows: Array
+	var size := Game.MAP_SIZE
+	var scale := 1.0
 	if def.has("buildings"):
 		rows = def["buildings"]
 	else:
 		var teams: Array = [Game.PLAYER]
 		teams.append_array(ai.keys())
 		var gen: Array = def["gen"]
-		rows = MapGen.generate(gen[0], teams, gen[1], gen[2])
-	var par := par_times(rows.size(), ai.size())
+		scale = CHAPTER_SCALE[chapter_of(index)]
+		var opts: Dictionary = gen[2].duplicate()
+		opts["scale"] = scale
+		rows = MapGen.generate(gen[0], teams, pairs_for(gen[1], scale), opts)
+		size = MapGen.map_size(scale)
+	var par := par_times(rows.size(), ai.size(), scale)
 	return {
 		"name": "%d. %s" % [index + 1, def["name"]],
 		"hint": def["hint"],
 		"tutorial": def.get("tutorial", ""),
 		"buildings": rows,
+		"size": size,
 		"ai": ai,
 		"allies": def.get("allies", {}),
 		"par": par,
@@ -221,7 +231,12 @@ static func build(index: int) -> Dictionary:
 	}
 
 
+## Neutral planet groups for a map scale: more room, more planets.
+static func pairs_for(base_pairs: int, scale: float) -> int:
+	return int(round(base_pairs * scale * scale * 0.9))
+
+
 ## Time limits for 3 and 2 stars.
-static func par_times(building_count: int, ai_count: int) -> Array:
-	var p3 := 25.0 + building_count * 3.0 + ai_count * 15.0
+static func par_times(building_count: int, ai_count: int, scale := 1.0) -> Array:
+	var p3 := (25.0 + building_count * 2.4 + ai_count * 15.0) * (0.6 + 0.4 * scale)
 	return [p3, p3 * 1.8]
