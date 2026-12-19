@@ -11,7 +11,7 @@ const TYPE_NAMES := ["Terre", "Jupiter", "Mars"]
 const TYPE_ROLES := ["produit des orbes", "tourelle", "+ attaque et défense"]
 const TYPE_DESCRIPTIONS := [
 	"Planète habitée : produit des orbes en continu. Chaque amélioration augmente la production, la capacité et la défense.",
-	"Géante gazeuse : ses lunes tirent sur les orbes ennemis à portée. Défense élevée, mais ne produit rien.",
+	"Géante gazeuse : ses lunes tirent sur les orbes ennemis à portée. Chaque amélioration ajoute une lune et des tirs plus puissants : très chère à prendre une fois bien améliorée. Ne produit rien.",
 	"Planète rouge : ne produit rien, mais donne +15 % d'attaque et de défense à tous tes orbes (2 Mars max comptées).",
 ]
 const MORPH_TIME := 1.4
@@ -21,9 +21,9 @@ const NEST_CAPACITY := [30, 50, 80, 120]
 const NEST_PRODUCTION := [1.0, 1.5, 2.0, 2.5]
 const NEST_DEFENSE := [1.0, 1.1, 1.2, 1.3]
 const BEACON_CAPACITY := [20, 35, 50, 70]
-const BEACON_DEFENSE := [1.5, 1.75, 2.0, 2.25]
+const BEACON_DEFENSE := [1.5, 1.8, 2.2, 2.7]
 const BEACON_RANGE := [150.0, 190.0, 230.0, 270.0]
-const BEACON_MAX_RANGE := 360.0
+const BEACON_MAX_RANGE := 420.0
 const BEACON_INTERVAL := [0.9, 0.65, 0.45, 0.35]
 const BEACON_MIN_INTERVAL := 0.2
 const PRISM_CAPACITY := 20
@@ -131,6 +131,16 @@ func range_at(lv: int) -> float:
 
 func beacon_range() -> float:
 	return range_at(level)
+
+
+## Orbs destroyed by each moon's shot: 1, 1, 2, 2, 3, 3, 4...
+func shot_damage_at(lv: int) -> int:
+	return 1 + int((lv - 1) / 2.0)
+
+
+## Orbs per second a Jupiter can destroy (all moons firing).
+func firepower_at(lv: int) -> float:
+	return mini(lv, MAX_MOONS) * shot_damage_at(lv) / fire_interval_at(lv)
 
 
 func fire_interval_at(lv: int) -> float:
@@ -246,17 +256,19 @@ func _process(delta: float) -> void:
 			var target := game.find_enemy_swarm_in_range(self, beacon_range())
 			if target:
 				_fire_cd = fire_interval_at(level)
-				# Fire from the moon closest to the target.
-				var best := 0
+				# Every moon fires in the same volley; each shot takes the nearest
+				# swarm still alive, so a big Jupiter shreds whole waves.
+				var dmg := shot_damage_at(level)
 				for i in moon_count():
-					if _moon_pos(i).distance_squared_to(target.position - position) < _moon_pos(best).distance_squared_to(target.position - position):
-						best = i
-				_moon_fire = best
-				game.fx_shot(position + _moon_pos(best), target.position, Game.team_color(team))
-				target.hit(1)
+					if target == null:
+						break
+					var moon := position + _moon_pos(i)
+					game.fx_shot(moon, target.position, Game.team_color(team))
+					target.hit(dmg)
+					game.add_morale(team, Game.MORALE_BEACON_KILL)
+					target = game.find_enemy_swarm_in_range(self, beacon_range())
 				if team == Game.PLAYER:
 					Audio.play("shot", -10.0, 0.12)
-				game.add_morale(team, Game.MORALE_BEACON_KILL)
 			else:
 				_fire_cd = 0.1
 	_update_visuals(delta)

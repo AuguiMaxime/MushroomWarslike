@@ -577,7 +577,7 @@ class PlanetCard extends VBoxContainer:
 			Building.Type.BEACON:
 				rows = [
 					["Portée", str(int(b.range_at(b.level))), str(int(b.range_at(nxt)))],
-					["Tirs", "%.1f/s" % (1.0 / b.fire_interval_at(b.level)), "%.1f/s" % (1.0 / b.fire_interval_at(nxt))],
+					["Puissance", "%d orbes/s" % int(round(b.firepower_at(b.level))), "%d orbes/s" % int(round(b.firepower_at(nxt)))],
 					["Défense", "x%.2f" % b.defense_at(b.level), "x%.2f" % b.defense_at(nxt)],
 					["Capacité", str(b.capacity_at(b.level)), str(b.capacity_at(nxt))],
 				]
