@@ -19,7 +19,7 @@ Godot **4.7.2**, cible Android / Google Play. Le design est dans [docs/GDD.md](d
 ## Contrôles
 - **Glisser** d'une de tes planètes (cyan) vers une autre : tu envoies le % d'orbes affiché en haut à gauche.
 - **Glisser en passant par plusieurs** de tes planètes : elles envoient toutes vers la cible finale.
-- **Toucher** une de tes planètes : panneau Améliorer / Transformer (le coût est payé en orbes).
+- **Toucher** une de tes planètes : le jeu se met en pause et sa fiche s'ouvre (Améliorer / Transformer, coût payé en orbes).
 - **Glisser dans le vide** : déplacer la carte. **Pincer** (ou molette) : zoomer.
   En glissant une attaque vers le bord de l'écran, la carte défile.
 - Bouton **Envoi %** : 25 / 50 / 75 / 100.
@@ -30,8 +30,8 @@ Détruire tous les adversaires (ou posséder toute la carte). Tu commences avec 
 ## Planètes
 | Style | Type | Rôle |
 |---|---|---|
-| Terre (océans, nuages) | Terre | Produit des orbes (4 niveaux, grossit avec le niveau) |
-| Jupiter (bandes, lunes) | Jupiter | Tourelle : ses lunes tirent sur les orbes ennemis à portée, grosse défense (4 niveaux, 1 lune par niveau) |
+| Terre (océans, nuages) | Terre | Produit des orbes (niveaux illimités, coût croissant, grossit avec le niveau) |
+| Jupiter (bandes, lunes) | Jupiter | Tourelle : ses lunes tirent sur les orbes ennemis à portée, grosse défense (niveaux illimités, 1 lune par niveau jusqu'à 6) |
 | Mars (rouge) | Mars | +15 % d'attaque et +15 % de défense à tous tes orbes (2 Mars max comptées) |
 
 Transformer une planète coûte 15 orbes et joue une animation de transformation.

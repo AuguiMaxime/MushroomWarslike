@@ -36,7 +36,7 @@ const LEVELS := [
 	},
 	{
 		"name": "Croissance",
-		"hint": "Touche une de tes Terres pour l'améliorer : elle produira plus d'orbes et en stockera plus. Chaque amélioration coûte plus cher.",
+		"hint": "Touche une de tes Terres : le jeu se met en pause et sa fiche s'ouvre. Améliorer augmente sa production et sa capacité, sans limite de niveau, mais chaque amélioration coûte plus cher.",
 		"tutorial": "tap",
 		"ai": {2: 0},
 		"buildings": [
@@ -52,7 +52,7 @@ const LEVELS := [
 	},
 	{
 		"name": "Géantes",
-		"hint": "Les planètes Jupiter sont des tourelles : leurs lunes tirent sur les orbes ennemis proches, et elles défendent mieux. Touche une de tes planètes pour la transformer.",
+		"hint": "Les planètes Jupiter sont des tourelles : leurs lunes tirent sur les orbes ennemis proches, et elles défendent mieux. Touche une de tes planètes puis « Transformer » pour voir les autres types de planètes.",
 		"ai": {2: 0},
 		"buildings": [
 			[Vector2(150, 395), 1, N, 2, 20],
@@ -94,7 +94,7 @@ const LEVELS := [
 	# --- Chapter 2: duels ----------------------------------------------------
 	{
 		"name": "Vagues",
-		"hint": "Le bouton Envoi règle la part des orbes envoyés. À 25 %, tu envoies des vagues successives sans vider tes planètes.",
+		"hint": "Le sélecteur Envoi (en haut à gauche) règle la part des orbes envoyés. À 25 %, tu envoies des vagues successives sans vider tes planètes.",
 		"ai": {2: 1},
 		"gen": [206, 5, {}],
 	},
@@ -238,5 +238,5 @@ static func pairs_for(base_pairs: int, scale: float) -> int:
 
 ## Time limits for 3 and 2 stars.
 static func par_times(building_count: int, ai_count: int, scale := 1.0) -> Array:
-	var p3 := (25.0 + building_count * 2.4 + ai_count * 15.0) * (0.6 + 0.4 * scale)
+	var p3 := (30.0 + building_count * 3.0 + ai_count * 18.0) * (0.6 + 0.4 * scale)
 	return [p3, p3 * 1.8]

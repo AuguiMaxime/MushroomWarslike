@@ -9,20 +9,28 @@ enum Type { NEST, BEACON, PRISM }
 const RADIUS := 34.0
 const TYPE_NAMES := ["Terre", "Jupiter", "Mars"]
 const TYPE_ROLES := ["produit des orbes", "tourelle", "+ attaque et défense"]
+const TYPE_DESCRIPTIONS := [
+	"Planète habitée : produit des orbes en continu. Chaque amélioration augmente la production, la capacité et la défense.",
+	"Géante gazeuse : ses lunes tirent sur les orbes ennemis à portée. Défense élevée, mais ne produit rien.",
+	"Planète rouge : ne produit rien, mais donne +15 % d'attaque et de défense à tous tes orbes (2 Mars max comptées).",
+]
 const MORPH_TIME := 1.4
 
-const MAX_LEVEL := 4
+## Levels are unlimited: the tables give levels 1-4, later levels keep the last step.
 const NEST_CAPACITY := [30, 50, 80, 120]
 const NEST_PRODUCTION := [1.0, 1.5, 2.0, 2.5]
 const NEST_DEFENSE := [1.0, 1.1, 1.2, 1.3]
 const BEACON_CAPACITY := [20, 35, 50, 70]
 const BEACON_DEFENSE := [1.5, 1.75, 2.0, 2.25]
 const BEACON_RANGE := [150.0, 190.0, 230.0, 270.0]
+const BEACON_MAX_RANGE := 360.0
 const BEACON_INTERVAL := [0.9, 0.65, 0.45, 0.35]
+const BEACON_MIN_INTERVAL := 0.2
 const PRISM_CAPACITY := 20
-## Cost to go from level N to N+1: each upgrade costs more.
-const UPGRADE_COST := [10, 20, 30]
 const CONVERT_COST := 15
+## Moons and level pips drawn at most (the level number is shown beyond).
+const MAX_MOONS := 6
+const MAX_PIPS := 5
 const OVERFLOW_DECAY := 2.0
 
 var game: Game
@@ -72,58 +80,95 @@ func setup(p_game: Game, p_team: int, p_type: int, p_level: int, p_units: float)
 	_prev_col = Game.team_color(team)
 
 
-func capacity() -> int:
+## Value of a per-level table at level `lv` (1-based); past the table it keeps growing
+## by the table's last step.
+static func table_value(table: Array, lv: int) -> float:
+	var n := table.size()
+	if lv <= n:
+		return table[lv - 1]
+	return table[n - 1] + (table[n - 1] - table[n - 2]) * (lv - n)
+
+
+func capacity_at(lv: int) -> int:
 	match type:
 		Type.NEST:
-			return NEST_CAPACITY[level - 1]
+			return int(table_value(NEST_CAPACITY, lv))
 		Type.BEACON:
-			return BEACON_CAPACITY[level - 1]
+			return int(table_value(BEACON_CAPACITY, lv))
 	return PRISM_CAPACITY
 
 
+func capacity() -> int:
+	return capacity_at(level)
+
+
+func production_at(lv: int) -> float:
+	return table_value(NEST_PRODUCTION, lv) if type == Type.NEST else 0.0
+
+
 func production() -> float:
-	if team == Game.NEUTRAL or type != Type.NEST:
+	if team == Game.NEUTRAL:
 		return 0.0
-	return NEST_PRODUCTION[level - 1]
+	return production_at(level)
 
 
-func defense() -> float:
+func defense_at(lv: int) -> float:
 	match type:
 		Type.NEST:
-			return NEST_DEFENSE[level - 1]
+			return table_value(NEST_DEFENSE, lv)
 		Type.BEACON:
-			return BEACON_DEFENSE[level - 1]
+			return table_value(BEACON_DEFENSE, lv)
 	return 1.0
 
 
+func defense() -> float:
+	return defense_at(level)
+
+
+func range_at(lv: int) -> float:
+	return minf(BEACON_MAX_RANGE, table_value(BEACON_RANGE, lv))
+
+
 func beacon_range() -> float:
-	return BEACON_RANGE[level - 1]
+	return range_at(level)
+
+
+func fire_interval_at(lv: int) -> float:
+	return maxf(BEACON_MIN_INTERVAL, table_value(BEACON_INTERVAL, lv))
 
 
 ## Drawn planet radius: Jupiters are big, Mars small, Earths grow with their level.
 func target_radius() -> float:
+	var lv := mini(level, 6)
 	match type:
 		Type.BEACON:
-			return RADIUS * (0.98 + 0.07 * level)
+			return RADIUS * (0.98 + 0.07 * lv)
 		Type.PRISM:
 			return RADIUS * 0.86
-	return RADIUS * (0.84 + 0.08 * level)
+	return RADIUS * (0.84 + 0.08 * lv)
 
 
 func visual_radius() -> float:
 	return _vis_radius
 
 
+## Mars planets do not level up; Earths and Jupiters have no level cap.
 func can_upgrade() -> bool:
-	return type != Type.PRISM and level < MAX_LEVEL
+	return type != Type.PRISM
+
+
+## Cost to go from level `lv` to lv + 1: 10, 20, 30, then it climbs faster
+## (50, 80, 120, 170...). It always stays below the planet's capacity.
+static func upgrade_cost_from(lv: int) -> int:
+	return 10 * lv + 5 * maxi(0, lv - 3) * (lv - 2)
 
 
 func upgrade_cost() -> int:
-	return UPGRADE_COST[level - 1] if level < MAX_LEVEL else 0
+	return upgrade_cost_from(level)
 
 
 func try_upgrade() -> bool:
-	if not can_upgrade() or units < upgrade_cost():
+	if not can_upgrade() or units < upgrade_cost() or not _morph_done:
 		return false
 	units -= upgrade_cost()
 	level += 1
@@ -139,7 +184,7 @@ func try_upgrade() -> bool:
 
 
 func try_convert(new_type: int) -> bool:
-	if new_type == type or units < CONVERT_COST:
+	if new_type == type or units < CONVERT_COST or not _morph_done:
 		return false
 	units -= CONVERT_COST
 	# Gameplay switches at once; the planet morphs from the old look to the new one.
@@ -200,10 +245,10 @@ func _process(delta: float) -> void:
 		if _fire_cd <= 0.0:
 			var target := game.find_enemy_swarm_in_range(self, beacon_range())
 			if target:
-				_fire_cd = BEACON_INTERVAL[level - 1]
+				_fire_cd = fire_interval_at(level)
 				# Fire from the moon closest to the target.
 				var best := 0
-				for i in level:
+				for i in moon_count():
 					if _moon_pos(i).distance_squared_to(target.position - position) < _moon_pos(best).distance_squared_to(target.position - position):
 						best = i
 				_moon_fire = best
@@ -248,15 +293,19 @@ func _team_col() -> Color:
 	return _prev_col.lerp(Game.team_color(team), _col_t)
 
 
+func moon_count() -> int:
+	return mini(level, MAX_MOONS)
+
+
 ## Moons orbit Jupiter planets, one per level. Returns the offset of moon i.
 func _moon_pos(i: int) -> Vector2:
-	var a := _time * (0.9 - i * 0.12) + i * TAU / maxf(1.0, level) + _seed
+	var a := _time * (0.9 - i * 0.12) + i * TAU / maxf(1.0, moon_count()) + _seed
 	var r := _vis_radius * (1.45 + 0.16 * i)
 	return Vector2(cos(a) * r, sin(a) * r * 0.38).rotated(-0.35)
 
 
 func _moon_behind(i: int) -> bool:
-	var a := _time * (0.9 - i * 0.12) + i * TAU / maxf(1.0, level) + _seed
+	var a := _time * (0.9 - i * 0.12) + i * TAU / maxf(1.0, moon_count()) + _seed
 	return sin(a) < 0.0
 
 
@@ -289,7 +338,7 @@ func _draw() -> void:
 			var k := fmod(_time * 0.45 + i * 0.5, 1.0)
 			draw_arc(Vector2.ZERO, _vis_radius * (1.2 + 1.4 * k), 0, TAU, 48, Color(col, 0.35 * (1.0 - k)), 2.0, true)
 	if type == Type.BEACON and _morph >= 0.5:
-		for i in level:
+		for i in moon_count():
 			if _moon_behind(i):
 				_draw_moon(self, i)
 	if selected or highlighted:
@@ -303,7 +352,7 @@ func _draw_over() -> void:
 	var pulse := 0.5 + 0.5 * sin(_time * 2.2 + _seed)
 	var vr := _vis_radius
 	if type == Type.BEACON and _morph >= 0.5:
-		for i in level:
+		for i in moon_count():
 			if not _moon_behind(i):
 				_draw_moon(ci, i)
 
@@ -327,11 +376,21 @@ func _draw_over() -> void:
 		ci.draw_arc(Vector2.ZERO, gr, 0, TAU, 64, Color(1, 1, 1, 0.08), 1.5, true)
 
 	if type != Type.PRISM:
-		for i in level:
-			var x := (i - (level - 1) / 2.0) * 10.0
-			var p := Vector2(x, gr + 9.0)
-			ci.draw_circle(p, 3.6, Color(0, 0, 0, 0.5))
-			ci.draw_circle(p, 2.6, col.lightened(0.3) if team != Game.NEUTRAL else Color(1, 1, 1, 0.5))
+		var pip_col := col.lightened(0.3) if team != Game.NEUTRAL else Color(1, 1, 1, 0.5)
+		if level <= MAX_PIPS:
+			for i in level:
+				var x := (i - (level - 1) / 2.0) * 10.0
+				var p := Vector2(x, gr + 9.0)
+				ci.draw_circle(p, 3.6, Color(0, 0, 0, 0.5))
+				ci.draw_circle(p, 2.6, pip_col)
+		else:
+			# High levels: a chevron badge with the level number.
+			var font := SpaceArt.bold_font()
+			var c := Vector2(0, gr + 11.0)
+			var badge := PackedVector2Array([c + Vector2(-18, -7), c + Vector2(18, -7), c + Vector2(14, 7), c + Vector2(-14, 7)])
+			ci.draw_colored_polygon(badge, Color(0, 0, 0, 0.6))
+			ci.draw_polyline(badge + PackedVector2Array([badge[0]]), Color(pip_col, 0.9), 1.5, true)
+			ci.draw_string(font, c + Vector2(-18, 5), "N%d" % level, HORIZONTAL_ALIGNMENT_CENTER, 36, 13, pip_col)
 
 	if selected or highlighted:
 		var ring := Color(1, 1, 1, 0.9 if selected else 0.5)

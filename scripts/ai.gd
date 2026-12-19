@@ -6,12 +6,15 @@ extends RefCounted
 ## think: seconds between decisions; margin: attack only with this much more than needed;
 ## keep: share of a garrison kept home; upgrade: chance to upgrade when rich;
 ## blind: error on the enemy garrison estimate (easy AIs misjudge);
-## grace: seconds at match start during which only neutrals are attacked.
+## grace: seconds at match start during which only neutrals are attacked;
+## sources: most planets sending orbs in one move (a player has only a few fingers);
+## max_level: the AI stops upgrading a planet past this level.
+## The AI makes one move per decision, like a player's single gesture.
 const PROFILES := [
-	{"name": "Facile", "think": 2.4, "margin": 1.5, "keep": 0.3, "upgrade": 0.25, "blind": 0.35, "convert": 0.0, "grace": 25.0},
-	{"name": "Normal", "think": 1.5, "margin": 1.25, "keep": 0.18, "upgrade": 0.5, "blind": 0.15, "convert": 0.15, "grace": 18.0},
-	{"name": "Difficile", "think": 0.95, "margin": 1.12, "keep": 0.1, "upgrade": 0.7, "blind": 0.0, "convert": 0.3, "grace": 12.0},
-	{"name": "Expert", "think": 0.6, "margin": 1.05, "keep": 0.06, "upgrade": 0.85, "blind": 0.0, "convert": 0.4, "grace": 8.0},
+	{"name": "Facile", "think": 3.2, "margin": 1.6, "keep": 0.35, "upgrade": 0.2, "blind": 0.4, "convert": 0.0, "grace": 30.0, "sources": 1, "max_level": 3},
+	{"name": "Normal", "think": 2.2, "margin": 1.35, "keep": 0.22, "upgrade": 0.4, "blind": 0.2, "convert": 0.12, "grace": 22.0, "sources": 2, "max_level": 4},
+	{"name": "Difficile", "think": 1.5, "margin": 1.2, "keep": 0.14, "upgrade": 0.6, "blind": 0.05, "convert": 0.25, "grace": 15.0, "sources": 2, "max_level": 5},
+	{"name": "Expert", "think": 1.0, "margin": 1.1, "keep": 0.08, "upgrade": 0.75, "blind": 0.0, "convert": 0.35, "grace": 10.0, "sources": 3, "max_level": 6},
 ]
 
 var game: Game
@@ -62,7 +65,7 @@ func _defend(mine: Array[Building]) -> bool:
 		var helpers := mine.duplicate()
 		helpers.sort_custom(func(x: Building, y: Building) -> bool:
 			return x.position.distance_to(b.position) < y.position.distance_to(b.position))
-		var sent := 0.0
+		var used := 0
 		for h: Building in helpers:
 			if h == b or _threat(h) > -5.0 or h.position.distance_to(b.position) > 650.0:
 				continue
@@ -70,10 +73,11 @@ func _defend(mine: Array[Building]) -> bool:
 			if n < 3:
 				continue
 			game.send_units(h, b, n)
-			sent += n
-			if sent >= missing:
+			used += 1
+			if n >= missing or used >= int(profile["sources"]):
 				return true
-		if sent > 0.0:
+			missing -= n
+		if used > 0:
 			return true
 	return false
 
@@ -87,7 +91,7 @@ func _upgrade(mine: Array[Building]) -> bool:
 		if front and b.type == Building.Type.NEST and b.level == 1 and b.units >= Building.CONVERT_COST + 15 \
 				and randf() < profile["convert"] * 0.3 and _nest_count(mine) > 2:
 			return b.try_convert(Building.Type.BEACON)
-		if not b.can_upgrade():
+		if not b.can_upgrade() or b.level >= int(profile["max_level"]):
 			continue
 		var want := b.type == Building.Type.NEST or (b.type == Building.Type.BEACON and front)
 		if want and b.units >= b.upgrade_cost() + 10 and randf() < profile["upgrade"]:
@@ -134,6 +138,8 @@ func _attack(mine: Array[Building]) -> void:
 			var spare := floorf(s.units * (1.0 - keep))
 			if spare < 2.0 or _threat(s) > -3.0:
 				continue
+			if used.size() >= int(profile["sources"]):
+				break
 			used.append([s, int(spare)])
 			avail += spare
 			dist = maxf(dist, s.position.distance_to(target.position))

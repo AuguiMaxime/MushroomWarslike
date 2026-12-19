@@ -32,6 +32,9 @@ func _start() -> void:
 	add_child(game)
 	get_tree().paused = false
 	bot = AIController.new(game, Game.PLAYER, bot_diff)
+	# Fixed player bot (a decent human): one move every ~1.5 s, up to 3 planets per send.
+	bot.profile = {"name": "Bot", "think": 1.5, "margin": 1.25, "keep": 0.18, "upgrade": 0.5, "blind": 0.15,
+		"convert": 0.15, "grace": 18.0, "sources": 3, "max_level": 4}
 	t = 0.0
 
 

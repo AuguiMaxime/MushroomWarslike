@@ -79,7 +79,7 @@ illuminée par le vainqueur.
 | **Phare** | — | 20 / 35 / 50 / 70 | ×1,5 / 1,75 / 2,0 / 2,25 | Tire sur les ennemis à portée (portée et cadence par niveau) |
 | **Prisme** | — | 20 | ×1,0 | +15 % d'attaque globale par Prisme (max 2 comptés) |
 
-- **Améliorer :** 3 améliorations, de plus en plus chères : 10, puis 20, puis 30 unités du bâtiment (niv. 1 → 2 → 3 → 4). Seuls le Nid et le Phare s'améliorent.
+- **Améliorer :** niveaux illimités, chaque amélioration coûte plus cher : 10, 20, 30, puis 50, 80, 120, 170… unités du bâtiment. Seuls le Nid et le Phare s'améliorent.
 - **Convertir :** coûte 15 unités. Le niveau revient à 1.
 - **Neutres :** garnison fixe, pas de production.
 - Au-dessus de la capacité, il n'y a plus de production, et les unités en trop retombent lentement.
@@ -99,7 +99,7 @@ perdu −0,35. Les étoiles du joueur s'affichent sous la barre de puissance.
 ### Contrôles tactiles
 - **Glisser** d'un de ses bâtiments vers une cible : on envoie le % choisi.
 - **Glisser en passant sur plusieurs** de ses bâtiments : multi-sélection, tous envoient.
-- **Appui** sur un de ses bâtiments : panneau Améliorer / Convertir.
+- **Appui** sur un de ses bâtiments : le jeu se met en pause et une fiche s'ouvre (Améliorer / Transformer). Transformer liste les autres types avec leur description ; si la planète a déjà été améliorée, un avertissement demande confirmation (elle repasse niveau 1).
 - Bouton **%** : 25 / 50 / 75 / 100.
 
 ### Victoire
