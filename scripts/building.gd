@@ -392,6 +392,22 @@ func _draw_over() -> void:
 			ci.draw_polyline(badge + PackedVector2Array([badge[0]]), Color(pip_col, 0.9), 1.5, true)
 			ci.draw_string(font, c + Vector2(-18, 5), "N%d" % level, HORIZONTAL_ALIGNMENT_CENTER, 36, 13, pip_col)
 
+	# Upgrade progress under the player's planets: "orbs / cost", lit once affordable.
+	if team == Game.PLAYER and can_upgrade() and _morph_done:
+		var cost := upgrade_cost()
+		var ready := units >= cost
+		var font := SpaceArt.bold_font()
+		var y := gr + (30.0 if level > MAX_PIPS else 27.0)
+		var txt := "%d/%d" % [mini(int(units), cost), cost]
+		var tcol := col.lightened(0.45) if ready else Color(1, 1, 1, 0.55)
+		ci.draw_string_outline(font, Vector2(-40, y), txt, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, 4, Color(0, 0, 0, 0.6))
+		ci.draw_string(font, Vector2(-40, y), txt, HORIZONTAL_ALIGNMENT_CENTER, 80, 13, tcol)
+		if ready:
+			# Small pulsing chevron: this planet can be upgraded now.
+			var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var c := Vector2(w / 2.0 + 8.0, y - 5.0 - 1.5 * pulse)
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-4, 2.5), c + Vector2(0, -1.5), c + Vector2(4, 2.5)]), tcol, 2.0, true)
+
 	if selected or highlighted:
 		var ring := Color(1, 1, 1, 0.9 if selected else 0.5)
 		var r := gr + 7.0 + 2.0 * pulse
