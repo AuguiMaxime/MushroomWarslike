@@ -559,7 +559,7 @@ class PlanetCard extends VBoxContainer:
 		_title.text = Building.TYPE_NAMES[b.type].to_upper()
 		_title.add_theme_color_override("font_color", col.lightened(0.35))
 		_subtitle.text = Building.TYPE_ROLES[b.type]
-		_level_badge.text = "NIV. %d" % b.level if b.type != Building.Type.PRISM else ""
+		_level_badge.text = "NIV. %d" % b.level
 		_level_badge.pivot_offset = _level_badge.size / 2.0
 		_units.text = "Orbes stationnés : %d / %d" % [int(b.units), b.capacity()]
 		for c in _stats.get_children():
@@ -583,8 +583,10 @@ class PlanetCard extends VBoxContainer:
 				]
 			_:
 				rows = [
-					["Bonus orbes", "+15 % atk/déf", ""],
-					["Capacité", str(b.capacity()), ""],
+					["Attaque orbes", "+%d %%" % int(round(b.prism_attack_at(b.level) * 100)), "+%d %%" % int(round(b.prism_attack_at(nxt) * 100))],
+					["Défense orbes", "+%d %%" % int(round(b.prism_defense_at(b.level) * 100)), "+%d %%" % int(round(b.prism_defense_at(nxt) * 100))],
+					["Blindage tirs", "+%d %%" % int(round(b.prism_attack_at(b.level) * 100)), "+%d %%" % int(round(b.prism_attack_at(nxt) * 100))],
+					["Capacité", str(b.capacity_at(b.level)), str(b.capacity_at(nxt))],
 				]
 		for r: Array in rows:
 			var k := UiTheme.label(r[0], 18, UiTheme.TEXT_DIM)
@@ -628,7 +630,7 @@ class PlanetCard extends VBoxContainer:
 			_tf_warning.visible = true
 		else:
 			_tf_warning.visible = false
-		for t in Building.Type.values():
+		for t: int in Building.PLAYABLE_TYPES:
 			if t == b.type:
 				continue
 			var row := HBoxContainer.new()

@@ -63,6 +63,7 @@ vec3 spin_y(vec3 q, float a) {
 vec3 atmo_color(int k) {
 	if (k == 0) return vec3(0.35, 0.65, 1.0);
 	if (k == 1) return vec3(1.0, 0.78, 0.5);
+	if (k == 3) return vec3(1.0, 0.15, 0.25);
 	return vec3(1.0, 0.5, 0.3);
 }
 
@@ -128,6 +129,18 @@ vec3 surface(int k, vec3 q, float shade, float px, vec3 L, out vec3 glow, out fl
 		float swirl = sin(d * 40.0 - TIME * 1.2 + atan(sq.y - spot_dir.y, sq.x - spot_dir.x) * 2.0) * 0.5 + 0.5;
 		col = mix(col, mix(vec3(0.74, 0.28, 0.14), vec3(0.90, 0.50, 0.32), swirl), spot * 0.85);
 		col = mix(col, vec3(0.98, 0.90, 0.80), (1.0 - smoothstep(0.24, 0.30, d)) * smoothstep(0.20, 0.26, d) * 0.5);
+		return col;
+	}
+	if (k == 3) {
+		// Sentinel: dead obsidian world split by pulsing red fissures.
+		float h = fbm(q * 2.6 + s);
+		vec3 col = mix(vec3(0.05, 0.04, 0.06), vec3(0.20, 0.17, 0.20), h);
+		float cr = 1.0 - abs(fbm3(q * 3.2 + s.zxy) * 2.0 - 1.0);
+		float crack = smoothstep(0.88, 0.97, cr) * (1.0 - smoothstep(0.02, 0.05, px) * 0.5);
+		float beat = 0.65 + 0.35 * sin(TIME * 3.0 + seed);
+		glow = vec3(1.0, 0.12, 0.18) * crack * 1.6 * beat;
+		col = mix(col, vec3(0.5, 0.05, 0.08), crack * 0.5);
+		wet = 0.3;
 		return col;
 	}
 	// Mars: dusty plains, dark basalt, craters, polar cap, glowing rifts when owned.

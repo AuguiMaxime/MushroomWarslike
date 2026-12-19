@@ -2,18 +2,31 @@ class_name Building
 extends Node2D
 ## A capturable planet. Earth-like (NEST) produces orbs, Jupiter-like (BEACON) is a
 ## turret, Mars-like (PRISM) boosts the attack and defence of the owner's orbs.
+## SENTINEL is a hostile neutral planet that can never be captured: it shoots every
+## orb that flies within its range and swallows the orbs sent at it.
 
-enum Type { NEST, BEACON, PRISM }
+enum Type { NEST, BEACON, PRISM, SENTINEL }
+## Types a player can own or transform into.
+const PLAYABLE_TYPES := [Type.NEST, Type.BEACON, Type.PRISM]
 
 ## Gameplay radius (touch, arrivals). The drawn size varies with type and level.
 const RADIUS := 34.0
-const TYPE_NAMES := ["Terre", "Jupiter", "Mars"]
-const TYPE_ROLES := ["produit des orbes", "tourelle", "+ attaque et défense"]
+const TYPE_NAMES := ["Terre", "Jupiter", "Mars", "Sentinelle"]
+const TYPE_ROLES := ["produit des orbes", "tourelle", "renforce l'armée", "hostile, imprenable"]
 const TYPE_DESCRIPTIONS := [
 	"Planète habitée : produit des orbes en continu. Chaque amélioration augmente la production, la capacité et la défense.",
 	"Géante gazeuse : ses lunes tirent sur les orbes ennemis à portée. Chaque amélioration ajoute une lune et des tirs plus puissants : très chère à prendre une fois bien améliorée. Ne produit rien.",
-	"Planète rouge : ne produit rien, mais donne +15 % d'attaque et de défense à tous tes orbes (2 Mars max comptées).",
+	"Planète guerrière : ne produit rien, mais renforce l'attaque de tous tes orbes et les blinde contre les tirs des Jupiter et des Sentinelles (+15 %, puis +12 % par niveau, sans limite). L'arme pour percer une Jupiter. Les 2 meilleures Mars comptent.",
+	"Planète hostile imprenable : elle tire sur tous les orbes qui passent à sa portée et détruit ceux qu'on lui envoie.",
 ]
+const SENTINEL_COLOR := Color(1.0, 0.22, 0.30)
+const SENTINEL_DAMAGE := 2
+const SENTINEL_INTERVAL := 0.35
+const SENTINEL_RANGE := [170.0, 210.0, 250.0]
+## Mars bonuses to all the owner's orbs, per level.
+const PRISM_ATTACK := [0.15, 0.27, 0.39, 0.51]
+const PRISM_DEFENSE := [0.15, 0.19, 0.23, 0.27]
+const PRISM_CAPACITY_TABLE := [20, 35, 50, 65]
 const MORPH_TIME := 1.4
 
 ## Levels are unlimited: the tables give levels 1-4, later levels keep the last step.
@@ -95,7 +108,9 @@ func capacity_at(lv: int) -> int:
 			return int(table_value(NEST_CAPACITY, lv))
 		Type.BEACON:
 			return int(table_value(BEACON_CAPACITY, lv))
-	return PRISM_CAPACITY
+		Type.PRISM:
+			return int(table_value(PRISM_CAPACITY_TABLE, lv))
+	return 0
 
 
 func capacity() -> int:
@@ -125,7 +140,22 @@ func defense() -> float:
 	return defense_at(level)
 
 
+func is_capturable() -> bool:
+	return type != Type.SENTINEL
+
+
+## Attack / defence bonus this Mars gives to all its owner's orbs.
+func prism_attack_at(lv: int) -> float:
+	return table_value(PRISM_ATTACK, lv)
+
+
+func prism_defense_at(lv: int) -> float:
+	return table_value(PRISM_DEFENSE, lv)
+
+
 func range_at(lv: int) -> float:
+	if type == Type.SENTINEL:
+		return SENTINEL_RANGE[clampi(lv, 1, SENTINEL_RANGE.size()) - 1]
 	return minf(BEACON_MAX_RANGE, table_value(BEACON_RANGE, lv))
 
 
@@ -154,7 +184,9 @@ func target_radius() -> float:
 		Type.BEACON:
 			return RADIUS * (0.98 + 0.07 * lv)
 		Type.PRISM:
-			return RADIUS * 0.86
+			return RADIUS * (0.80 + 0.05 * lv)
+		Type.SENTINEL:
+			return RADIUS * 1.05
 	return RADIUS * (0.84 + 0.08 * lv)
 
 
@@ -162,9 +194,9 @@ func visual_radius() -> float:
 	return _vis_radius
 
 
-## Mars planets do not level up; Earths and Jupiters have no level cap.
+## Earths, Jupiters and Mars have no level cap.
 func can_upgrade() -> bool:
-	return type != Type.PRISM
+	return type != Type.SENTINEL
 
 
 ## Cost to go from level `lv` to lv + 1: 10, 20, 30, then it climbs faster
@@ -194,7 +226,7 @@ func try_upgrade() -> bool:
 
 
 func try_convert(new_type: int) -> bool:
-	if new_type == type or units < CONVERT_COST or not _morph_done:
+	if new_type == type or units < CONVERT_COST or not _morph_done or not is_capturable() or new_type == Type.SENTINEL:
 		return false
 	units -= CONVERT_COST
 	# Gameplay switches at once; the planet morphs from the old look to the new one.
@@ -214,6 +246,11 @@ func try_convert(new_type: int) -> bool:
 
 ## Resolves units arriving at this building.
 func receive(from_team: int, count: int, attack_mult: float) -> void:
+	if not is_capturable():
+		# Sentinels swallow every orb sent at them.
+		_flash = maxf(_flash, 0.35)
+		_pop = maxf(_pop, 0.2)
+		return
 	if from_team == team or game.are_allies(from_team, team):
 		units += count
 		return
@@ -250,7 +287,7 @@ func _process(delta: float) -> void:
 	elif units > cap:
 		units = maxf(cap, units - OVERFLOW_DECAY * delta)
 
-	if type == Type.BEACON and team != Game.NEUTRAL:
+	if type == Type.BEACON or type == Type.SENTINEL:
 		_fire_cd -= delta
 		if _fire_cd <= 0.0:
 			var target := game.find_enemy_swarm_in_range(self, beacon_range())
@@ -259,11 +296,16 @@ func _process(delta: float) -> void:
 				# Every moon fires in the same volley; each shot takes the nearest
 				# swarm still alive, so a big Jupiter shreds whole waves.
 				var dmg := shot_damage_at(level)
-				for i in moon_count():
+				var shots := moon_count()
+				if type == Type.SENTINEL:
+					_fire_cd = SENTINEL_INTERVAL
+					dmg = SENTINEL_DAMAGE
+					shots = 1
+				for i in shots:
 					if target == null:
 						break
-					var moon := position + _moon_pos(i)
-					game.fx_shot(moon, target.position, Game.team_color(team))
+					var moon := position + (_moon_pos(i) if type == Type.BEACON else (target.position - position).normalized() * _vis_radius)
+					game.fx_shot(moon, target.position, _team_col())
 					target.hit(dmg)
 					game.add_morale(team, Game.MORALE_BEACON_KILL)
 					target = game.find_enemy_swarm_in_range(self, beacon_range())
@@ -287,12 +329,12 @@ func _update_visuals(delta: float) -> void:
 	# Planets spin faster while transforming.
 	var morph_boost := 0.0 if _morph >= 1.0 else sin(_morph * PI) * 3.0
 	_spin += delta * (_spin_speed + morph_boost)
-	var col := _prev_col.lerp(Game.team_color(team), _col_t)
+	var col := _team_col()
 	var k := _morph * _morph * (3.0 - 2.0 * _morph)
 	_mat.set_shader_parameter("morph", k)
 	_mat.set_shader_parameter("spin", _spin)
 	_mat.set_shader_parameter("team_color", col)
-	_mat.set_shader_parameter("owned", 0.0 if team == Game.NEUTRAL else 1.0)
+	_mat.set_shader_parameter("owned", 0.0 if team == Game.NEUTRAL and is_capturable() else 1.0)
 	_mat.set_shader_parameter("flash", _flash)
 	var bounce := 1.0 + 0.16 * _pop * sin(_pop * 9.0)
 	var squash := 1.0 - 0.12 * sin(_morph * PI)
@@ -302,6 +344,8 @@ func _update_visuals(delta: float) -> void:
 
 
 func _team_col() -> Color:
+	if type == Type.SENTINEL:
+		return SENTINEL_COLOR
 	return _prev_col.lerp(Game.team_color(team), _col_t)
 
 
@@ -337,13 +381,28 @@ func _draw_moon(ci: CanvasItem, i: int) -> void:
 func _draw() -> void:
 	var col := _team_col()
 	var pulse := 0.5 + 0.5 * sin(_time * 2.2 + _seed)
-	if type == Type.BEACON and team == Game.PLAYER and game.show_ranges:
+	if type == Type.SENTINEL:
+		# Danger zone: pulsing red range and a slowly turning spiked ring.
+		var rr := beacon_range()
+		draw_circle(Vector2.ZERO, rr, Color(col, 0.035 + 0.02 * pulse))
+		var dashes := 40
+		for i in dashes:
+			if i % 2 == 0:
+				var a0 := TAU * i / dashes - _time * 0.2
+				draw_arc(Vector2.ZERO, rr, a0, a0 + TAU / dashes, 4, Color(col, 0.45), 2.0, true)
+		var r2 := _vis_radius * 1.45
+		for i in 8:
+			var a := i * TAU / 8.0 + _time * 0.6
+			var d := Vector2(cos(a), sin(a))
+			draw_line(d * r2, d * (r2 + 9.0), Color(col, 0.85), 3.0, true)
+		draw_arc(Vector2.ZERO, r2, 0, TAU, 48, Color(col, 0.5), 1.5, true)
+	if type == Type.BEACON and (team == Game.PLAYER and game.show_ranges or team == Game.NEUTRAL):
 		var rr := beacon_range()
 		var dashes := 48
 		for i in dashes:
 			if i % 2 == 0:
 				var a0 := TAU * i / dashes + _time * 0.15
-				draw_arc(Vector2.ZERO, rr, a0, a0 + TAU / dashes, 4, Color(col, 0.22), 1.5, true)
+				draw_arc(Vector2.ZERO, rr, a0, a0 + TAU / dashes, 4, Color(col, 0.22 if team == Game.PLAYER else 0.12), 1.5, true)
 	if type == Type.PRISM and team != Game.NEUTRAL and _morph >= 1.0:
 		# Mars radiates a slow pulse: it boosts every orb of its owner.
 		for i in 2:
@@ -377,6 +436,14 @@ func _draw_over() -> void:
 			ci.draw_arc(Vector2.ZERO, r, a0 + PI, a0 + PI * 1.9, 24, Color(col, 0.45 * k), 2.0, true)
 
 	var gr := vr + 9.0
+	if type == Type.SENTINEL:
+		# No garrison: a hazard triangle instead of a number.
+		var tri := PackedVector2Array([Vector2(0, -11), Vector2(12, 9), Vector2(-12, 9)])
+		ci.draw_colored_polygon(tri, Color(0, 0, 0, 0.55))
+		ci.draw_polyline(tri + PackedVector2Array([tri[0]]), Color(col.lightened(0.3), 0.6 + 0.4 * pulse), 2.5, true)
+		ci.draw_line(Vector2(0, -4), Vector2(0, 2), Color.WHITE, 2.5)
+		ci.draw_circle(Vector2(0, 5.5), 1.5, Color.WHITE)
+		return
 	if team != Game.NEUTRAL:
 		var fill := clampf(units / float(capacity()), 0.0, 1.0)
 		ci.draw_arc(Vector2.ZERO, gr, 0, TAU, 64, Color(col, 0.14), 3.0, true)
@@ -387,7 +454,7 @@ func _draw_over() -> void:
 	else:
 		ci.draw_arc(Vector2.ZERO, gr, 0, TAU, 64, Color(1, 1, 1, 0.08), 1.5, true)
 
-	if type != Type.PRISM:
+	if is_capturable():
 		var pip_col := col.lightened(0.3) if team != Game.NEUTRAL else Color(1, 1, 1, 0.5)
 		if level <= MAX_PIPS:
 			for i in level:

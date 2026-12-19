@@ -69,11 +69,48 @@ static func generate(seed: int, teams: Array, neutral_pairs: int, opts := {}) ->
 		rows.append([starts[i], teams[i], Building.Type.NEST, lv, un])
 		taken.append(starts[i])
 
-	if opts.get("center", true):
-		var c := Vector2(MAP.x / 2.0, CY)
+	var center := Vector2(MAP.x / 2.0, CY)
+	if opts.get("fortress", false):
+		# Hostile neutral fortress: a big Jupiter that shoots everyone, with a rich ring.
+		rows.append([center, 0, Building.Type.BEACON, 4, int(70 * richness)])
+		taken.append(center)
+	elif opts.get("center_sentinel", false):
+		rows.append([center, 0, Building.Type.SENTINEL, 3, 0])
+		taken.append(center)
+	elif opts.get("center", true):
 		var ctype := Building.Type.PRISM if rng.randf() < 0.5 else Building.Type.BEACON
-		rows.append([c, 0, ctype, 1, int(rng.randi_range(18, 26) * richness)])
-		taken.append(c)
+		rows.append([center, 0, ctype, 1, int(rng.randi_range(18, 26) * richness)])
+		taken.append(center)
+
+	# Sentinels: hostile planets nobody can take, kept away from the starts.
+	var sentinels: int = opts.get("sentinels", 0)
+	var s_placed := 0
+	var s_attempts := 0
+	while s_placed < sentinels and s_attempts < 3000:
+		s_attempts += 1
+		var p := _sample(rng, players)
+		var group := _mirror(p, players)
+		var ok := true
+		for q in group:
+			if q.x < MIN_X or q.x > MAX_X or q.y < MIN_Y or q.y > MAX_Y:
+				ok = false
+			for st: Vector2 in starts:
+				if st.distance_to(q) < 420.0 * k:
+					ok = false
+			for t in taken:
+				if t.distance_to(q) < 260.0:
+					ok = false
+		for a in group.size():
+			for b in range(a + 1, group.size()):
+				if group[a].distance_to(group[b]) < 300.0:
+					ok = false
+		if not ok:
+			continue
+		var lv := rng.randi_range(1, 3)
+		for q in group:
+			rows.append([q, 0, Building.Type.SENTINEL, lv, 0])
+			taken.append(q)
+		s_placed += 1
 
 	var placed := 0
 	var attempts := 0
@@ -105,12 +142,18 @@ static func generate(seed: int, teams: Array, neutral_pairs: int, opts := {}) ->
 			type = Building.Type.PRISM
 		elif roll < prism_share + beacon_share:
 			type = Building.Type.BEACON
-		var level := 2 if type != Building.Type.PRISM and rng.randf() < upgraded_share else 1
+		var level := 2 if rng.randf() < upgraded_share else 1
 		# Buildings near a start are cheaper, the ones far away are richer.
 		var near: float = starts[0].distance_to(p) / (1100.0 * k)
 		var units := int(round((4.0 + rng.randf_range(0.0, 8.0) + near * 14.0) * richness))
 		if type == Building.Type.BEACON:
 			units += 4
+		# Planets right next to a sentinel or the fortress hold more: a risky prize.
+		for row: Array in rows:
+			if row[0] is Vector2 and row[1] == 0 and (row[2] == Building.Type.SENTINEL or (row[2] == Building.Type.BEACON and row[3] >= 4)) \
+					and (row[0] as Vector2).distance_to(p) < 300.0:
+				units = int(units * 1.6) + 6
+				break
 		for q in group:
 			rows.append([q, 0, type, level, units])
 			taken.append(q)

@@ -46,7 +46,9 @@ func update(delta: float) -> void:
 		return
 	if _upgrade(mine):
 		return
-	_attack(mine)
+	if _attack(mine):
+		return
+	_consolidate(mine)
 
 
 func _threat(b: Building) -> float:
@@ -83,6 +85,8 @@ func _defend(mine: Array[Building]) -> bool:
 
 
 func _upgrade(mine: Array[Building]) -> bool:
+	if _counter_jupiters(mine):
+		return true
 	for b in mine:
 		if _threat(b) > -10.0:
 			continue
@@ -93,9 +97,45 @@ func _upgrade(mine: Array[Building]) -> bool:
 			return b.try_convert(Building.Type.BEACON)
 		if not b.can_upgrade() or b.level >= int(profile["max_level"]):
 			continue
-		var want := b.type == Building.Type.NEST or (b.type == Building.Type.BEACON and front)
+		var want := b.type == Building.Type.NEST or (b.type == Building.Type.BEACON and front) \
+				or (b.type == Building.Type.PRISM and randf() < 0.5)
 		if want and b.units >= b.upgrade_cost() + 10 and randf() < profile["upgrade"]:
 			return b.try_upgrade()
+	return false
+
+
+## Facing strong enemy Jupiters, build up Mars: convert a rear Earth if we have
+## fewer than two Mars, otherwise upgrade the weakest of our two best Mars.
+func _counter_jupiters(mine: Array[Building]) -> bool:
+	var threat := 0
+	for o in game.buildings:
+		if o.type == Building.Type.BEACON and o.team != Game.NEUTRAL and game.are_enemies(o.team, team):
+			threat = maxi(threat, o.level)
+	if threat < 3 or randf() > profile["upgrade"]:
+		return false
+	var mars: Array[Building] = []
+	for b in mine:
+		if b.type == Building.Type.PRISM:
+			mars.append(b)
+	if mars.size() < Game.PRISM_MAX_COUNTED:
+		for b in mine:
+			if b.type == Building.Type.NEST and b.level <= 2 and not _is_front(b) and _nest_count(mine) > 3 \
+					and b.units >= Building.CONVERT_COST + 5 and _threat(b) < -10.0:
+				return b.try_convert(Building.Type.PRISM)
+		return false
+	mars.sort_custom(func(x: Building, y: Building) -> bool: return x.level > y.level)
+	var m := mars[1] if mars[1].level < mars[0].level else mars[0]
+	if m.level < int(profile["max_level"]) + 1 and m.units >= m.upgrade_cost():
+		return m.try_upgrade()
+	if m.units < m.upgrade_cost():
+		# Feed the Mars from the richest rear planet.
+		var best: Building = null
+		for b in mine:
+			if b != m and not _is_front(b) and b.units > 25.0 and (best == null or b.units > best.units):
+				best = b
+		if best:
+			game.send_units(best, m, int(best.units * 0.6))
+			return true
 	return false
 
 
@@ -114,16 +154,63 @@ func _is_front(b: Building) -> bool:
 	return false
 
 
-func _attack(mine: Array[Building]) -> void:
+## No attack possible: move orbs from a rich rear planet to the nearest front planet,
+## so a big stack builds up where it can strike (like a player gathering forces).
+func _consolidate(mine: Array[Building]) -> bool:
+	# Front = our planets nearly as close to an enemy as our closest one.
+	var dists := {}
+	var min_d := INF
+	for b in mine:
+		var d := INF
+		for o in game.buildings:
+			if o.team != Game.NEUTRAL and game.are_enemies(o.team, team):
+				d = minf(d, o.position.distance_to(b.position))
+		dists[b] = d
+		min_d = minf(min_d, d)
+	if min_d == INF:
+		return false
+	var fronts: Array[Building] = []
+	for b in mine:
+		if dists[b] <= min_d * 1.25 + 60.0:
+			fronts.append(b)
+	var best: Building = null
+	for b in mine:
+		if fronts.has(b) or _threat(b) > -5.0:
+			continue
+		if b.units >= maxf(15.0, b.capacity() * 0.5) and (best == null or b.units > best.units):
+			best = b
+	if best == null:
+		return false
+	var dest := fronts[0]
+	for f in fronts:
+		if f.position.distance_to(best.position) < dest.position.distance_to(best.position):
+			dest = f
+	game.send_units(best, dest, int(best.units * 0.7))
+	return true
+
+
+func _attack(mine: Array[Building]) -> bool:
 	var atk := game.attack_mult(team)
 	var margin: float = profile["margin"]
 	var keep: float = profile["keep"]
+	var max_sources := int(profile["sources"])
+	# Full planets waste production: when most are full, strike harder.
+	var full := 0
+	for b in mine:
+		if b.units >= b.capacity() * 0.9:
+			full += 1
+	if full * 2 > mine.size():
+		margin = 1.0 + (margin - 1.0) * 0.4
+		keep *= 0.4
+		max_sources += 1
 	var best_score := 0.0
 	var best_target: Building = null
 	var best_sources: Array = []
 	var best_need := 0.0
 	for target in game.buildings:
 		if target.team == team or (target.team != Game.NEUTRAL and game.are_allies(target.team, team)):
+			continue
+		if not target.is_capturable():
 			continue
 		if target.team != Game.NEUTRAL and game.elapsed < profile["grace"]:
 			continue
@@ -138,12 +225,12 @@ func _attack(mine: Array[Building]) -> void:
 			var spare := floorf(s.units * (1.0 - keep))
 			if spare < 2.0 or _threat(s) > -3.0:
 				continue
-			if used.size() >= int(profile["sources"]):
+			if used.size() >= max_sources:
 				break
 			used.append([s, int(spare)])
 			avail += spare
 			dist = maxf(dist, s.position.distance_to(target.position))
-			need = _needed(target, dist, atk)
+			need = _needed(target, dist, atk) + _path_losses(s.position, target)
 			if avail >= need * margin:
 				break
 		if used.is_empty() or avail < need * margin:
@@ -168,7 +255,7 @@ func _attack(mine: Array[Building]) -> void:
 			best_sources = used
 			best_need = need
 	if best_target == null:
-		return
+		return false
 	var remaining := best_need * margin
 	for pair in best_sources:
 		var n := mini(pair[1], int(ceil(remaining)) + 2)
@@ -176,6 +263,33 @@ func _attack(mine: Array[Building]) -> void:
 		remaining -= n
 		if remaining <= 0.0:
 			break
+	return true
+
+
+## Orbs likely shot down on the way by hostile turrets (Jupiters, Sentinels) whose
+## range the path crosses. The target's own fire is counted in _needed.
+func _path_losses(from: Vector2, target: Building) -> float:
+	var loss := 0.0
+	var armor := game.armor_mult(team)
+	for t in game.buildings:
+		if t == target or (t.type != Building.Type.BEACON and t.type != Building.Type.SENTINEL):
+			continue
+		if t.team == team or (t.team != Game.NEUTRAL and game.are_allies(t.team, team)):
+			continue
+		var r := t.beacon_range()
+		var d := _dist_to_segment(t.position, from, target.position)
+		if d >= r:
+			continue
+		var chord := 2.0 * sqrt(r * r - d * d)
+		var rate := t.firepower_at(t.level) if t.type == Building.Type.BEACON else Building.SENTINEL_DAMAGE / Building.SENTINEL_INTERVAL
+		loss += rate * chord / Swarm.SPEED * 0.6 / armor
+	return loss
+
+
+static func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var k := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+	return p.distance_to(a + ab * k)
 
 
 ## Estimated units needed to take `target`, accounting for travel-time production.
@@ -183,4 +297,8 @@ func _needed(target: Building, dist: float, atk: float) -> float:
 	var travel := dist / Swarm.SPEED
 	var garrison := target.units + target.production() * travel
 	garrison *= 1.0 + randf_range(-1.0, 1.0) * profile["blind"]
-	return garrison * target.defense() * game.defense_mult(target.team) / atk + 1.0
+	var need := garrison * target.defense() * game.defense_mult(target.team) / atk + 1.0
+	# Jupiters shoot the wave down while it crosses their range.
+	if target.type == Building.Type.BEACON:
+		need += target.firepower_at(target.level) * target.beacon_range() / Swarm.SPEED * 0.6 / game.armor_mult(team)
+	return need

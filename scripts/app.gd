@@ -5,7 +5,7 @@ const SAVE_PATH := "user://save.json"
 const MENU_SCENE := "res://scenes/menu.tscn"
 const CAMPAIGN_SCENE := "res://scenes/campaign.tscn"
 const GAME_SCENE := "res://scenes/game.tscn"
-const SKIRMISH_SCALE := 1.6
+const SKIRMISH_SCALE := 1.85
 
 ## Best stars per campaign level, keyed by level index as a string.
 var stars := {}
@@ -64,7 +64,13 @@ func skirmish_config() -> Dictionary:
 	var seed := randi()
 	var scale := SKIRMISH_SCALE
 	var pairs := Levels.pairs_for([0, 6, 5, 3][opponents], scale)
-	var rows := MapGen.generate(seed, teams, pairs, {"richness": randf_range(0.8, 1.3), "scale": scale})
+	var extras := {"richness": randf_range(0.8, 1.3), "scale": scale, "sentinels": randi_range(0, 2)}
+	var roll := randf()
+	if roll < 0.25:
+		extras["fortress"] = true
+	elif roll < 0.45:
+		extras["center_sentinel"] = true
+	var rows := MapGen.generate(seed, teams, pairs, extras)
 	return {
 		"name": "Escarmouche",
 		"hint": "",

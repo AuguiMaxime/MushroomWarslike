@@ -46,8 +46,16 @@ func setup(p_game: Game, p_team: int, p_count: int, from: Vector2, p_target: Bui
 	_trail.append(position)
 
 
+var _armor_left := 0.0
+
+
+## Takes `n` points of turret damage. Mars planets armour their owner's orbs: the
+## damage is divided by the team's Mars bonus (fractions carry over between hits).
 func hit(n: int) -> void:
-	count -= n
+	_armor_left += n / game.armor_mult(team)
+	var lost := int(floor(_armor_left))
+	_armor_left -= lost
+	count -= lost
 	game.fx_spark(position, Game.team_color(team))
 	if count <= 0:
 		queue_free()

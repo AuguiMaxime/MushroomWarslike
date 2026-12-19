@@ -31,8 +31,9 @@ Détruire tous les adversaires (ou posséder toute la carte). Tu commences avec 
 | Style | Type | Rôle |
 |---|---|---|
 | Terre (océans, nuages) | Terre | Produit des orbes (niveaux illimités, coût croissant, grossit avec le niveau) |
-| Jupiter (bandes, lunes) | Jupiter | Tourelle : ses lunes tirent sur les orbes ennemis à portée, grosse défense (niveaux illimités, 1 lune par niveau jusqu'à 6) |
-| Mars (rouge) | Mars | +15 % d'attaque et +15 % de défense à tous tes orbes (2 Mars max comptées) |
+| Jupiter (bandes, lunes) | Jupiter | Tourelle : toutes ses lunes tirent à chaque salve, dégâts et défense qui montent fort avec le niveau (illimité). Neutre, elle tire sur tout le monde |
+| Mars (rouge) | Mars | Attaque et blindage contre les tirs de tous tes orbes : +15 %, puis +12 % par niveau (illimité), un peu de défense. Les 2 meilleures comptent |
+| Sentinelle (obsidienne, failles rouges) | Sentinelle | Neutre, imprenable : tire sur tous les orbes à portée et détruit ceux qu'on lui envoie |
 
 Transformer une planète coûte 15 orbes et joue une animation de transformation.
 Les points sous une planète indiquent son niveau, l'anneau autour sa garnison. Les étoiles sous la barre du haut montrent ton moral.

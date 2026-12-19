@@ -15,7 +15,7 @@ const CHAPTERS := [
 	{"name": "Alliances", "subtitle": "Équipes et coalitions"},
 ]
 ## Map scale of generated levels, per chapter (1 = 1280x720).
-const CHAPTER_SCALE := [1.3, 1.45, 1.6, 1.6]
+const CHAPTER_SCALE := [1.5, 1.7, 1.9, 2.0]
 
 const LEVELS := [
 	# --- Chapter 1: tutorial -------------------------------------------------
@@ -69,7 +69,7 @@ const LEVELS := [
 	},
 	{
 		"name": "Planète rouge",
-		"hint": "Chaque planète Mars donne +15 % d'attaque et +15 % de défense à tous tes orbes (2 au maximum). Garde-les à l'arrière.",
+		"hint": "Les planètes Mars renforcent l'attaque de tous tes orbes, et chaque amélioration augmente ce bonus sans limite (les 2 meilleures comptent). Parfait pour percer une Jupiter très améliorée.",
 		"ai": {2: 0},
 		"buildings": [
 			[Vector2(150, 395), 1, N, 2, 22],
@@ -94,33 +94,33 @@ const LEVELS := [
 	# --- Chapter 2: duels ----------------------------------------------------
 	{
 		"name": "Vagues",
-		"hint": "Le sélecteur Envoi (en haut à gauche) règle la part des orbes envoyés. À 25 %, tu envoies des vagues successives sans vider tes planètes.",
+		"hint": "Le sélecteur Envoi (en haut à gauche) règle la part des orbes envoyés. À 25 %, tu envoies des vagues successives sans vider tes planètes. Les Sentinelles rouges sont imprenables et tirent sur tout ce qui passe : contourne-les.",
 		"ai": {2: 1},
-		"gen": [206, 5, {}],
+		"gen": [206, 5, {"sentinels": 1}],
 	},
 	{
 		"name": "Carrefour",
-		"hint": "Beaucoup de Jupiter ici. Attaque-les avec assez d'orbes : elles défendent ×1,5 et plus.",
+		"hint": "Beaucoup de Jupiter neutres, et elles sont hostiles : elles tirent sur les orbes de tout le monde. Prends-les avec assez d'orbes, puis elles tireront pour toi.",
 		"ai": {2: 1},
 		"gen": [207, 6, {"beacon_share": 0.35}],
 	},
 	{
 		"name": "Forteresse",
-		"hint": "Glisse en passant par plusieurs de tes planètes : elles attaquent toutes la cible finale en même temps.",
+		"hint": "Une forteresse neutre garde le centre : une Jupiter de niveau 4 très défendue. Glisse en passant par plusieurs de tes planètes pour l'attaquer d'un coup, et pense aux Mars.",
 		"ai": {2: 1},
-		"gen": [208, 5, {"upgraded_share": 0.5, "richness": 1.4}],
+		"gen": [208, 5, {"upgraded_share": 0.5, "richness": 1.3, "fortress": true}],
 	},
 	{
 		"name": "Course",
 		"hint": "Planètes neutres faibles et adversaire rapide : étends-toi vite !",
 		"ai": {2: 2},
-		"gen": [209, 7, {"richness": 0.6}],
+		"gen": [209, 7, {"richness": 0.6, "sentinels": 2}],
 	},
 	{
 		"name": "Maître du duel",
 		"hint": "",
 		"ai": {2: 2},
-		"gen": [210, 6, {"prism_share": 0.2}],
+		"gen": [210, 6, {"prism_share": 0.2, "center_sentinel": true, "sentinels": 1}],
 	},
 	# --- Chapter 3: free-for-all ---------------------------------------------
 	{
@@ -133,7 +133,7 @@ const LEVELS := [
 		"name": "Triangle",
 		"hint": "",
 		"ai": {2: 1, 3: 1},
-		"gen": [312, 5, {"beacon_share": 0.3, "player_level": 3, "player_units": 35}],
+		"gen": [312, 5, {"beacon_share": 0.3, "player_level": 3, "player_units": 35, "center_sentinel": true}],
 	},
 	{
 		"name": "Quatre coins",
@@ -145,13 +145,13 @@ const LEVELS := [
 		"name": "Ceinture d'astéroïdes",
 		"hint": "",
 		"ai": {2: 2, 3: 2},
-		"gen": [314, 5, {"beacon_share": 0.35, "richness": 1.2, "player_level": 3}],
+		"gen": [314, 5, {"beacon_share": 0.25, "richness": 1.2, "player_level": 3, "sentinels": 2}],
 	},
 	{
 		"name": "Chaos",
 		"hint": "",
 		"ai": {2: 2, 3: 2, 4: 2},
-		"gen": [415, 3, {"richness": 0.8, "player_level": 3}],
+		"gen": [415, 3, {"richness": 0.8, "player_level": 3, "fortress": true}],
 	},
 	# --- Chapter 4: alliances ------------------------------------------------
 	{
@@ -173,20 +173,20 @@ const LEVELS := [
 		"hint": "",
 		"ai": {2: 2, 3: 2, 4: 2},
 		"allies": {1: 1, 4: 1, 2: 2, 3: 2},
-		"gen": [418, 4, {}],
+		"gen": [418, 4, {"sentinels": 1}],
 	},
 	{
 		"name": "Encerclé",
 		"hint": "",
 		"ai": {2: 0, 3: 1},
 		"allies": {2: 2, 3: 2},
-		"gen": [321, 6, {"richness": 0.7, "player_level": 3, "player_units": 60}],
+		"gen": [321, 6, {"richness": 0.7, "player_level": 3, "player_units": 60, "sentinels": 1}],
 	},
 	{
 		"name": "Supernova",
 		"hint": "Dernière bataille : trois adversaires redoutables.",
 		"ai": {2: 2, 3: 2, 4: 2},
-		"gen": [420, 4, {"richness": 1.1, "player_level": 3}],
+		"gen": [420, 4, {"richness": 1.1, "player_level": 3, "fortress": true, "sentinels": 1}],
 	},
 ]
 

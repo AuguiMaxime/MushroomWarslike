@@ -23,9 +23,9 @@ const TEAM_COLORS := [
 	Color(0.55, 1.00, 0.25),  # AI 4
 ]
 
-# Morale: 0..5 stars. Each star: +25% defense, +5% attack, +10% speed.
+# Morale: 0..5 stars. Each star: +12% defense, +5% attack, +10% speed.
 const MORALE_MAX := 5.0
-const MORALE_DEF_PER_STAR := 0.25
+const MORALE_DEF_PER_STAR := 0.12
 const MORALE_ATK_PER_STAR := 0.05
 const MORALE_SPEED_PER_STAR := 0.10
 const MORALE_CAPTURE := 0.25
@@ -33,8 +33,7 @@ const MORALE_LOSS := -0.35
 const MORALE_UPGRADE := 0.15
 const MORALE_BEACON_KILL := 0.01
 
-## Each Mars planet gives its owner +15 % orb attack and +15 % defence (2 counted).
-const PRISM_BONUS := 0.15
+## The two best Mars planets of a team boost all its orbs (see Building.PRISM_*).
 const PRISM_MAX_COUNTED := 2
 
 const STREAM_CHUNK := 6
@@ -249,19 +248,33 @@ func are_enemies(a: int, b: int) -> bool:
 func defense_mult(team: int) -> float:
 	if team == NEUTRAL:
 		return 1.0
-	return 1.0 + PRISM_BONUS * _prism_count(team) + MORALE_DEF_PER_STAR * stars(team)
+	return 1.0 + _prism_bonus(team, false) + MORALE_DEF_PER_STAR * stars(team)
 
 
 func attack_mult(team: int) -> float:
-	return 1.0 + PRISM_BONUS * _prism_count(team) + MORALE_ATK_PER_STAR * stars(team)
+	return 1.0 + _prism_bonus(team, true) + MORALE_ATK_PER_STAR * stars(team)
 
 
-func _prism_count(team: int) -> int:
-	var prisms := 0
+## Orbs of a team with Mars planets shrug off part of the turret fire.
+func armor_mult(team: int) -> float:
+	if team == NEUTRAL:
+		return 1.0
+	return 1.0 + _prism_bonus(team, true)
+
+
+## Sum of the bonuses of the team's best Mars planets (PRISM_MAX_COUNTED of them).
+## Upgrading a Mars raises its bonus without limit.
+func _prism_bonus(team: int, attack: bool) -> float:
+	var vals: Array[float] = []
 	for b in buildings:
 		if b.team == team and b.type == Building.Type.PRISM:
-			prisms += 1
-	return mini(prisms, PRISM_MAX_COUNTED)
+			vals.append(b.prism_attack_at(b.level) if attack else b.prism_defense_at(b.level))
+	vals.sort()
+	vals.reverse()
+	var total := 0.0
+	for i in mini(vals.size(), PRISM_MAX_COUNTED):
+		total += vals[i]
+	return total
 
 
 func speed_mult(team: int) -> float:
@@ -574,7 +587,7 @@ func _on_release(p: Vector2) -> void:
 		Audio.play("click")
 		if tutorial == "tap":
 			tutorial = ""
-	elif target:
+	elif target and target.is_capturable():
 		var sent := false
 		# The last building of the drag path is the target, even if it is ours.
 		for s in _drag_sources:
