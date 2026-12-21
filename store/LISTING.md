@@ -3,9 +3,11 @@
 Les fichiers à envoyer sont dans ce dossier :
 - `icon_512.png` : icône de l'application (512×512).
 - `feature_graphic_1024x500.png` : image de présentation.
-- `screenshot_1.png` à `screenshot_5.png` : captures (1920×1080, paysage).
+- `screenshot_1.png` à `screenshot_6.png` : captures (1920×1080, paysage).
 
-Ils se régénèrent avec `tools/gen_icons.py`, `tools/store_shots.tscn` et `tools/gen_feature.py`.
+Ils se régénèrent avec `tools/planet_renders.tscn` (rendus des planètes), `tools/gen_icons.py`, `tools/gen_feature.py` et `tools/store_shots.tscn`.
+
+**Package :** `com.auguimaxime.universeattack`
 
 ## Français
 

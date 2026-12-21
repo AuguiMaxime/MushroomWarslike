@@ -41,7 +41,7 @@ func _show(panel: VBoxContainer) -> void:
 
 
 func _build_main() -> void:
-	var title := UiTheme.label("GLOWFRONT", 92, Color(0.85, 0.98, 1.0))
+	var title := UiTheme.label("UNIVERSE ATTACK", 72, Color(0.85, 0.98, 1.0))
 	title.add_theme_font_override("font", SpaceArt.bold_font())
 	title.add_theme_constant_override("outline_size", 18)
 	title.add_theme_color_override("font_outline_color", Color(UiTheme.ACCENT, 0.28))

@@ -1,33 +1,51 @@
-"""Builds the Play Store feature graphic (1024x500) from a screenshot and the emblem.
+"""Builds the Play Store feature graphic (1024x500) for Universe Attack.
 
-Run from the repository root after tools/store_shots.tscn and tools/gen_icons.py:
-    python3 tools/gen_feature.py [font.ttf]
+Needs the planet renders (see tools/gen_icons.py). From the repository root:
+    python3 tools/gen_feature.py /tmp/art [font.ttf]
 """
+import math
 import sys
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageEnhance
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-font_path = sys.argv[1] if len(sys.argv) > 1 else "/usr/share/fonts/opentype/inter/InterDisplay-Bold.otf"
-bg = Image.open("store/screenshot_3.png").convert("RGB")
-w, h = bg.size
-crop_h = int(w * 500 / 1024)
-bg = bg.crop((0, (h - crop_h) // 2, w, (h - crop_h) // 2 + crop_h)).resize((1024, 500), Image.LANCZOS)
-bg = ImageEnhance.Brightness(bg.filter(ImageFilter.GaussianBlur(3))).enhance(0.55)
-img = bg.convert("RGBA")
-# Dark band behind the title for readability.
+sys.path.insert(0, "tools")
+import gen_icons as gi  # noqa: E402
+
+gi.ART = sys.argv[1] if len(sys.argv) > 1 else "/tmp/art"
+font_path = sys.argv[2] if len(sys.argv) > 2 else "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
+W, H = 1024, 500
+
+bg = gi.space(1024, seed=9)
+img = bg.crop((0, 262, 1024, 762)).copy()
+# Planets: big player Earth on the left, enemies on the right, orbs flying between.
+ex, ey, er = 150, 330, 170
+jx, jy, jr = 930, 120, 95
+mx, my, mr = 830, 400, 62
+gi.paste_planet(img, gi.planet("jupiter_enemy"), jx, jy, jr, (255, 173, 38))
+gi.paste_planet(img, gi.planet("mars_enemy"), mx, my, mr, gi.PINK)
+gi.paste_planet(img, gi.planet("earth_player"), ex, ey, er, gi.CYAN)
+gi.orbs(img, (ex + 150, ey - 80), (mx - 75, my - 20), 7, gi.CYAN, -40, 7)
+gi.orbs(img, (jx - 95, jy + 40), (ex + 175, ey - 150), 5, gi.PINK, 30, 6)
+
+# Title with a neon glow, tagline under it.
+font = ImageFont.truetype(font_path, 92)
+small = ImageFont.truetype(font_path.replace("Black", "SemiBold"), 30)
+title = "UNIVERSE ATTACK"
+tw = font.getbbox(title)[2]
+tx, ty = (W - tw) // 2 + 60, 150
 shade = Image.new("RGBA", img.size, (0, 0, 0, 0))
-ImageDraw.Draw(shade).rectangle([0, 150, 1024, 350], fill=(5, 7, 15, 170))
-img.alpha_composite(shade.filter(ImageFilter.GaussianBlur(30)))
-emblem = Image.open("store/icon_512.png").convert("RGBA").resize((200, 200), Image.LANCZOS)
-mask = Image.new("L", (200, 200), 0)
-ImageDraw.Draw(mask).ellipse([0, 0, 199, 199], fill=255)
-img.paste(emblem, (90, 150), mask.filter(ImageFilter.GaussianBlur(6)))
-font = ImageFont.truetype(font_path, 96)
-small = ImageFont.truetype(font_path, 30)
+ImageDraw.Draw(shade).rounded_rectangle([tx - 40, ty - 10, tx + tw + 40, ty + 175], radius=60, fill=(4, 6, 16, 150))
+img.alpha_composite(shade.filter(ImageFilter.GaussianBlur(28)))
 glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-ImageDraw.Draw(glow).text((320, 170), "GLOWFRONT", font=font, fill=(38, 230, 255, 255))
-img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(12)))
+gd = ImageDraw.Draw(glow)
+gd.text((tx, ty), title, font=font, fill=(150, 80, 255, 255))
+img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(16)))
+glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+ImageDraw.Draw(glow).text((tx, ty), title, font=font, fill=gi.CYAN + (255,))
+img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(5)))
 d = ImageDraw.Draw(img)
-d.text((320, 170), "GLOWFRONT", font=font, fill=(220, 252, 255, 255))
-d.text((324, 285), "Allume la forêt à tes couleurs", font=small, fill=(200, 215, 230, 255))
+d.text((tx, ty), title, font=font, fill=(225, 252, 255, 255))
+tag = "Conquiers la galaxie, une planète à la fois"
+gw = small.getbbox(tag)[2]
+d.text((tx + (tw - gw) // 2, ty + 118), tag, font=small, fill=(200, 220, 240, 255))
 img.convert("RGB").save("store/feature_graphic_1024x500.png")
 print("ok")

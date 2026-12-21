@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Glowfront"
+config/name="Universe Attack"
 config/description="Stratégie temps réel tap & send : conquête de planètes dans l'espace."
 run/main_scene="res://scenes/menu.tscn"
 config/version="0.4.0"
