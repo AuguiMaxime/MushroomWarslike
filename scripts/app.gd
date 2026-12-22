@@ -9,6 +9,8 @@ const SKIRMISH_SCALE := 1.85
 
 ## Best stars per campaign level, keyed by level index as a string.
 var stars := {}
+## Chosen language ("fr" or "en"), empty to follow the device.
+var language := ""
 var settings := {"sfx": true, "music": true, "vibration": true}
 var skirmish := {"opponents": 1, "difficulty": 1, "teams": false, "seed": 0}
 ## Config of the match being played (see Levels.build / skirmish_config).
@@ -18,6 +20,8 @@ var current: Dictionary = {}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	load_save()
+	Lang.setup()
+	Lang.apply(language)
 
 
 func unlocked_count() -> int:
@@ -72,7 +76,7 @@ func skirmish_config() -> Dictionary:
 		extras["center_sentinel"] = true
 	var rows := MapGen.generate(seed, teams, pairs, extras)
 	return {
-		"name": "Escarmouche",
+		"name": tr("Escarmouche"),
 		"hint": "",
 		"buildings": rows,
 		"size": MapGen.map_size(scale),
@@ -130,6 +134,12 @@ func set_setting(key: String, value: bool) -> void:
 	Audio.apply_settings()
 
 
+func set_language(code: String) -> void:
+	language = code
+	save()
+	Lang.apply(code)
+
+
 func vibrate(ms: int) -> void:
 	if settings["vibration"]:
 		Input.vibrate_handheld(ms)
@@ -139,7 +149,7 @@ func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"version": 1, "stars": stars, "settings": settings, "skirmish": skirmish}))
+	f.store_string(JSON.stringify({"version": 1, "stars": stars, "settings": settings, "language": language, "skirmish": skirmish}))
 
 
 func load_save() -> void:
@@ -149,6 +159,7 @@ func load_save() -> void:
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	stars = data.get("stars", {})
+	language = str(data.get("language", ""))
 	var s: Dictionary = data.get("settings", {})
 	for k in settings:
 		if s.has(k):

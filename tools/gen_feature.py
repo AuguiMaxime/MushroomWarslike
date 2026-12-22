@@ -1,7 +1,8 @@
 """Builds the Play Store feature graphic (1024x500) for Universe Attack.
 
 Needs the planet renders (see tools/gen_icons.py). From the repository root:
-    python3 tools/gen_feature.py /tmp/art [font.ttf]
+    python3 tools/gen_feature.py /tmp/art [font.ttf] [fr|en]
+French goes to store/, English to store/en/.
 """
 import math
 import sys
@@ -12,6 +13,7 @@ import gen_icons as gi  # noqa: E402
 
 gi.ART = sys.argv[1] if len(sys.argv) > 1 else "/tmp/art"
 font_path = sys.argv[2] if len(sys.argv) > 2 else "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
+lang = sys.argv[3] if len(sys.argv) > 3 else "fr"
 W, H = 1024, 500
 
 bg = gi.space(1024, seed=9)
@@ -44,8 +46,8 @@ ImageDraw.Draw(glow).text((tx, ty), title, font=font, fill=gi.CYAN + (255,))
 img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(5)))
 d = ImageDraw.Draw(img)
 d.text((tx, ty), title, font=font, fill=(225, 252, 255, 255))
-tag = "Conquiers la galaxie, une planète à la fois"
+tag = {"fr": "Conquiers la galaxie, une planète à la fois", "en": "Conquer the galaxy, one planet at a time"}[lang]
 gw = small.getbbox(tag)[2]
 d.text((tx + (tw - gw) // 2, ty + 118), tag, font=small, fill=(200, 220, 240, 255))
-img.convert("RGB").save("store/feature_graphic_1024x500.png")
+img.convert("RGB").save("store/%sfeature_graphic_1024x500.png" % ("en/" if lang == "en" else ""))
 print("ok")

@@ -216,7 +216,7 @@ func try_upgrade() -> bool:
 	level += 1
 	_flash = 1.0
 	_pop = 1.0
-	game.fx_text(position + Vector2(0, -RADIUS - 22), "Niveau %d" % level, Game.team_color(team))
+	game.fx_text(position + Vector2(0, -RADIUS - 22), tr("Niveau %d") % level, Game.team_color(team))
 	game.add_morale(team, Game.MORALE_UPGRADE)
 	if team == Game.PLAYER:
 		Audio.play("upgrade")
@@ -238,7 +238,7 @@ func try_convert(new_type: int) -> bool:
 	_mat.set_shader_parameter("kind_a", _morph_from)
 	_mat.set_shader_parameter("kind_b", type)
 	game.fx_implode(position, Game.team_color(team), RADIUS * 3.2)
-	game.fx_text(position + Vector2(0, -RADIUS - 22), TYPE_NAMES[type], Game.team_color(team))
+	game.fx_text(position + Vector2(0, -RADIUS - 22), tr(TYPE_NAMES[type]), Game.team_color(team))
 	if team == Game.PLAYER:
 		Audio.play("upgrade")
 	return true
@@ -469,7 +469,7 @@ func _draw_over() -> void:
 			var badge := PackedVector2Array([c + Vector2(-18, -7), c + Vector2(18, -7), c + Vector2(14, 7), c + Vector2(-14, 7)])
 			ci.draw_colored_polygon(badge, Color(0, 0, 0, 0.6))
 			ci.draw_polyline(badge + PackedVector2Array([badge[0]]), Color(pip_col, 0.9), 1.5, true)
-			ci.draw_string(font, c + Vector2(-18, 5), "N%d" % level, HORIZONTAL_ALIGNMENT_CENTER, 36, 13, pip_col)
+			ci.draw_string(font, c + Vector2(-18, 5), tr("N%d") % level, HORIZONTAL_ALIGNMENT_CENTER, 36, 13, pip_col)
 
 	# Upgrade progress under the player's planets: "orbs / cost", lit once affordable.
 	if team == Game.PLAYER and can_upgrade() and _morph_done:

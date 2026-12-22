@@ -169,7 +169,7 @@ func _draw_tutorial() -> void:
 		var k := fmod(t, 1.0)
 		ci.draw_arc(src.position, Building.RADIUS + 10.0 + 22.0 * k, 0, TAU, 48, Color(col, 0.8 * (1.0 - k)), 3.0, true)
 		_finger(src.position + Vector2(10, 14), 0.9 + 0.1 * sin(t * TAU))
-		ci.draw_string(font, src.position + Vector2(-120, Building.RADIUS + 46), "Touche ta planète", HORIZONTAL_ALIGNMENT_CENTER, 240, 22, col)
+		ci.draw_string(font, src.position + Vector2(-120, Building.RADIUS + 46), tr("Touche ta planète"), HORIZONTAL_ALIGNMENT_CENTER, 240, 22, col)
 		return
 	# Drag: closest neutral building.
 	var dst: Building = null
@@ -185,7 +185,7 @@ func _draw_tutorial() -> void:
 		ci.draw_line(src.position, p, Color(Game.team_color(Game.PLAYER), 0.6), 4.0, true)
 	_finger(p + Vector2(10, 14), 1.0 if t < 1.6 else 1.0 - (t - 1.6) / 0.4)
 	var mid := (src.position + dst.position) / 2.0
-	ci.draw_string(font, mid + Vector2(-140, -30), "Glisse pour attaquer", HORIZONTAL_ALIGNMENT_CENTER, 280, 22, col)
+	ci.draw_string(font, mid + Vector2(-140, -30), tr("Glisse pour attaquer"), HORIZONTAL_ALIGNMENT_CENTER, 280, 22, col)
 
 
 func _finger(p: Vector2, a: float) -> void:

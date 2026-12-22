@@ -1,4 +1,4 @@
-# Glowfront (titre de travail)
+# Universe Attack
 
 Jeu mobile de stratégie temps réel « tap & send » dans l'espace : envoie tes orbes
 capturer des planètes. Boucle de jeu inspirée de Mushroom Wars 2.
@@ -45,6 +45,7 @@ Le jeu est muet pour l'instant. Pour en ajouter, dépose des `.wav` dans `assets
 
 ## Code
 - `scripts/app.gd` (autoload `App`) : sauvegarde, réglages, navigation entre écrans.
+- `scripts/lang.gd` : les langues (français et anglais). Tout nouveau texte affiché passe par `tr("texte français")` et reçoit sa ligne anglaise dans `EN`.
 - `scripts/audio.gd` (autoload `Audio`) : sons et musique, si les fichiers existent.
 - `shaders/planet.gdshader` : les planètes procédurales (Terre, Jupiter, Mars, transformation).
 - `shaders/space.gdshader`, `scripts/space_background.gd` : le fond spatial (nébuleuses, étoiles, parallaxe).

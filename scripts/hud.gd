@@ -121,7 +121,7 @@ class RatioSelector extends Control:
 		var gap := 6.0
 		var seg := (size.x - gap * (n - 1)) / n
 		var h := size.y - 18.0
-		draw_string(font, Vector2(2, 12), "ENVOI", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(acc, 0.8))
+		draw_string(font, Vector2(2, 12), tr("ENVOI"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(acc, 0.8))
 		for i in n:
 			var x := i * (seg + gap)
 			var sk := 8.0
@@ -223,9 +223,11 @@ class PowerBar extends Control:
 		draw_string(font, Vector2(w / 2 - 50, y0 + bar_h + 28), "%d:%02d" % [secs / 60, secs % 60], HORIZONTAL_ALIGNMENT_CENTER, 100, 20, Color(1, 1, 1, 0.85))
 		# Morale: five small stars beside the timer.
 		var stars := game.stars(Game.PLAYER)
-		draw_string(font, Vector2(w / 2 + 64, y0 + bar_h + 26), "MORAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(acc, 0.7))
+		var morale_txt := tr("MORAL")
+		var stars_x := w / 2 + 80 + font.get_string_size(morale_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		draw_string(font, Vector2(w / 2 + 64, y0 + bar_h + 26), morale_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(acc, 0.7))
 		for i in int(Game.MORALE_MAX):
-			var c := Vector2(w / 2 + 120 + i * 20, y0 + bar_h + 21)
+			var c := Vector2(stars_x + i * 20, y0 + bar_h + 21)
 			var lit := i < stars
 			var col := Game.team_color(Game.PLAYER) if lit else Color(1, 1, 1, 0.16)
 			if lit:
@@ -291,7 +293,7 @@ class HudFrame extends Control:
 					prod += b.production()
 			var name: String = game.config.get("name", "")
 			draw_string(font, Vector2(m + 14, h - m - 10), name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w * 0.4, 13, Color(acc, 0.7))
-			var info := "PLANÈTES %d   PROD %.1f/s" % [planets, prod]
+			var info := tr("PLANÈTES %d   PROD %.1f/s") % [planets, prod]
 			draw_string(font, Vector2(w * 0.55 - m - 14, h - m - 10), info, HORIZONTAL_ALIGNMENT_RIGHT, w * 0.45, 13, Color(acc, 0.7))
 			# Blinking status light.
 			var blink := 0.5 + 0.5 * sin(_t * 4.0)
@@ -621,12 +623,12 @@ class PlanetCard extends VBoxContainer:
 		if b == null or not is_instance_valid(b):
 			return
 		var col := Game.team_color(b.team)
-		_title.text = Building.TYPE_NAMES[b.type].to_upper()
+		_title.text = tr(Building.TYPE_NAMES[b.type]).to_upper()
 		_title.add_theme_color_override("font_color", col.lightened(0.35))
-		_subtitle.text = Building.TYPE_ROLES[b.type]
-		_level_badge.text = "NIV. %d" % b.level
+		_subtitle.text = tr(Building.TYPE_ROLES[b.type])
+		_level_badge.text = tr("NIV. %d") % b.level
 		_level_badge.pivot_offset = _level_badge.size / 2.0
-		_units.text = "Orbes stationnés : %d / %d" % [int(b.units), b.capacity()]
+		_units.text = tr("Orbes stationnés : %d / %d") % [int(b.units), b.capacity()]
 		for c in _stats.get_children():
 			_stats.remove_child(c)
 			c.queue_free()
@@ -642,15 +644,15 @@ class PlanetCard extends VBoxContainer:
 			Building.Type.BEACON:
 				rows = [
 					["Portée", str(int(b.range_at(b.level))), str(int(b.range_at(nxt)))],
-					["Puissance", "%d orbes/s" % int(round(b.firepower_at(b.level))), "%d orbes/s" % int(round(b.firepower_at(nxt)))],
+					["Puissance", tr("%d orbes/s") % int(round(b.firepower_at(b.level))), tr("%d orbes/s") % int(round(b.firepower_at(nxt)))],
 					["Défense", "x%.2f" % b.defense_at(b.level), "x%.2f" % b.defense_at(nxt)],
 					["Capacité", str(b.capacity_at(b.level)), str(b.capacity_at(nxt))],
 				]
 			_:
 				rows = [
-					["Attaque orbes", "+%d %%" % int(round(b.prism_attack_at(b.level) * 100)), "+%d %%" % int(round(b.prism_attack_at(nxt) * 100))],
-					["Défense orbes", "+%d %%" % int(round(b.prism_defense_at(b.level) * 100)), "+%d %%" % int(round(b.prism_defense_at(nxt) * 100))],
-					["Blindage tirs", "+%d %%" % int(round(b.prism_attack_at(b.level) * 100)), "+%d %%" % int(round(b.prism_attack_at(nxt) * 100))],
+					["Attaque orbes", tr("+%d %%") % int(round(b.prism_attack_at(b.level) * 100)), tr("+%d %%") % int(round(b.prism_attack_at(nxt) * 100))],
+					["Défense orbes", tr("+%d %%") % int(round(b.prism_defense_at(b.level) * 100)), tr("+%d %%") % int(round(b.prism_defense_at(nxt) * 100))],
+					["Blindage tirs", tr("+%d %%") % int(round(b.prism_attack_at(b.level) * 100)), tr("+%d %%") % int(round(b.prism_attack_at(nxt) * 100))],
 					["Capacité", str(b.capacity_at(b.level)), str(b.capacity_at(nxt))],
 				]
 		for r: Array in rows:
@@ -666,10 +668,10 @@ class PlanetCard extends VBoxContainer:
 		var busy := not b._morph_done
 		if b.can_upgrade():
 			var cost := b.upgrade_cost()
-			_upgrade.text = "Améliorer\n%d orbes" % cost
+			_upgrade.text = tr("Améliorer\n%d orbes") % cost
 			_upgrade.disabled = busy or b.units < cost
 			if not busy and b.units < cost:
-				_upgrade.text = "Améliorer\n%d / %d orbes" % [int(b.units), cost]
+				_upgrade.text = tr("Améliorer\n%d / %d orbes") % [int(b.units), cost]
 		else:
 			_upgrade.text = "Niveau\nunique"
 			_upgrade.disabled = true
@@ -691,7 +693,7 @@ class PlanetCard extends VBoxContainer:
 			c.queue_free()
 		var ups := b.level - 1
 		if ups >= 1:
-			_tf_warning.text = "Cette planète a été améliorée %d fois (niveau %d). La transformer la remet au niveau 1." % [ups, b.level]
+			_tf_warning.text = tr("Cette planète a été améliorée %d fois (niveau %d). La transformer la remet au niveau 1.") % [ups, b.level]
 			_tf_warning.visible = true
 		else:
 			_tf_warning.visible = false
@@ -708,16 +710,16 @@ class PlanetCard extends VBoxContainer:
 			var txt := VBoxContainer.new()
 			txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			txt.add_theme_constant_override("separation", 2)
-			var name := UiTheme.label(Building.TYPE_NAMES[t].to_upper(), 22, Color.WHITE)
+			var name := UiTheme.label(tr(Building.TYPE_NAMES[t]).to_upper(), 22, Color.WHITE)
 			name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			txt.add_child(name)
 			var desc := UiTheme.label(Building.TYPE_DESCRIPTIONS[t], 16, UiTheme.TEXT_DIM)
 			desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			desc.custom_minimum_size = Vector2(230, 0)
+			desc.custom_minimum_size = Vector2(430, 0)
 			txt.add_child(desc)
 			row.add_child(txt)
-			var go := UiTheme.accent_button("%d\norbes" % Building.CONVERT_COST, UiTheme.ACCENT_2, Vector2(96, 84))
+			var go := UiTheme.accent_button(tr("%d\norbes") % Building.CONVERT_COST, UiTheme.ACCENT_2, Vector2(96, 84))
 			go.add_theme_font_size_override("font_size", 19)
 			go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			go.disabled = b.units < Building.CONVERT_COST
@@ -729,9 +731,9 @@ class PlanetCard extends VBoxContainer:
 		var b := building
 		if b.level >= 2:
 			_pending_type = t
-			_confirm_text.text = "Ta %s a déjà été améliorée %d fois (niveau %d).\nLa transformer en %s la ramène au niveau 1 : ces améliorations seront perdues." % [
-				Building.TYPE_NAMES[b.type], b.level - 1, b.level, Building.TYPE_NAMES[t]]
-			_confirm_go.text = "Transformer (%d)" % Building.CONVERT_COST
+			_confirm_text.text = tr("Ta %s a déjà été améliorée %d fois (niveau %d).\nLa transformer en %s la ramène au niveau 1 : ces améliorations seront perdues.") % [
+				tr(Building.TYPE_NAMES[b.type]), b.level - 1, b.level, tr(Building.TYPE_NAMES[t])]
+			_confirm_go.text = tr("Transformer (%d)") % Building.CONVERT_COST
 			set_view("confirm")
 		else:
 			_do_transform(t)
@@ -914,7 +916,7 @@ func on_match_started() -> void:
 	_speed_button.fast = false
 	_intro_title.text = game.config.get("name", "")
 	var hint: String = game.config.get("hint", "")
-	var goal := "Objectif : détruis tes adversaires ou prends toutes les planètes."
+	var goal := tr("Objectif : détruis tes adversaires ou prends toutes les planètes.")
 	_intro_text.text = goal if hint == "" else hint + "\n\n" + goal
 	_intro_panel.visible = true
 	_intro_panel.reset_size()
@@ -1054,12 +1056,12 @@ func show_end(victory: bool, stars: int, time: float, new_best: bool) -> void:
 	_end_stars.count = stars
 	_end_stars.restart()
 	var secs := int(time)
-	var info := "Temps : %d:%02d" % [secs / 60, secs % 60]
+	var info := tr("Temps : %d:%02d") % [secs / 60, secs % 60]
 	if victory:
 		var par: Array = game.config.get("par", [0, 0])
-		info += "\n3 étoiles en moins de %d:%02d" % [int(par[0]) / 60, int(par[0]) % 60]
+		info += "\n" + tr("3 étoiles en moins de %d:%02d") % [int(par[0]) / 60, int(par[0]) % 60]
 		if new_best:
-			info += "\nNouveau record !"
+			info += "\n" + tr("Nouveau record !")
 	_end_info.text = info
 	_next_button.visible = victory and App.has_next_level()
 	_end_panel.visible = true

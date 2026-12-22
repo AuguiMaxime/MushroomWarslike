@@ -9,6 +9,8 @@ var _diff_button: Button
 var _teams_button: CheckButton
 var _reset_button: Button
 var _reset_armed := false
+## Set before a language change reloads the menu, to come back to the settings.
+static var _reopen_settings := false
 
 
 func _ready() -> void:
@@ -21,7 +23,8 @@ func _ready() -> void:
 	_build_main()
 	_build_skirmish()
 	_build_settings()
-	_show(_main)
+	_show(_settings if _reopen_settings else _main)
+	_reopen_settings = false
 
 
 func _panel() -> VBoxContainer:
@@ -54,7 +57,7 @@ func _build_main() -> void:
 	_main.add_child(sub)
 	_main.add_child(_spacer(20))
 	var stars := App.total_stars()
-	var campaign := UiTheme.button("Campagne   ★ %d / %d" % [stars, Levels.count() * 3], Vector2(380, 76))
+	var campaign := UiTheme.button(tr("Campagne   ★ %d / %d") % [stars, Levels.count() * 3], Vector2(380, 76))
 	campaign.pressed.connect(func() -> void: App.goto_campaign())
 	_main.add_child(campaign)
 	var sk := UiTheme.button("Escarmouche", Vector2(380, 76))
@@ -95,8 +98,8 @@ func _build_skirmish() -> void:
 
 func _refresh_skirmish() -> void:
 	var n: int = App.skirmish["opponents"]
-	_opp_button.text = "Adversaires : %d" % n
-	_diff_button.text = "Difficulté : %s" % AIController.PROFILES[App.skirmish["difficulty"]]["name"]
+	_opp_button.text = tr("Adversaires : %d") % n
+	_diff_button.text = tr("Difficulté : %s") % tr(AIController.PROFILES[App.skirmish["difficulty"]]["name"])
 	_teams_button.visible = n == 3
 	_teams_button.set_pressed_no_signal(App.skirmish["teams"])
 
@@ -113,16 +116,26 @@ func _build_settings() -> void:
 		cb.custom_minimum_size = Vector2(380, 56)
 		cb.toggled.connect(func(on: bool) -> void: App.set_setting(pair[0], on))
 		_settings.add_child(cb)
+	var lang := UiTheme.button(tr("Langue : %s") % Lang.NAMES[Lang.current()], Vector2(380, 60))
+	lang.pressed.connect(_on_language)
+	_settings.add_child(lang)
 	_reset_button = UiTheme.button("Effacer la progression", Vector2(380, 60))
 	_reset_button.pressed.connect(_on_reset)
 	_settings.add_child(_reset_button)
-	_settings.add_child(UiTheme.label("Version %s" % ProjectSettings.get_setting("application/config/version", "0.2.0"), 18, Color(1, 1, 1, 0.4)))
+	_settings.add_child(UiTheme.label(tr("Version %s") % ProjectSettings.get_setting("application/config/version", "0.2.0"), 18, Color(1, 1, 1, 0.4)))
 	var back := UiTheme.button("Retour", Vector2(380, 60))
 	back.pressed.connect(func() -> void:
 		_reset_armed = false
 		_reset_button.text = "Effacer la progression"
 		_show(_main))
 	_settings.add_child(back)
+
+
+func _on_language() -> void:
+	var codes := Lang.NAMES.keys()
+	App.set_language(codes[(codes.find(Lang.current()) + 1) % codes.size()])
+	_reopen_settings = true
+	get_tree().reload_current_scene()
 
 
 func _on_reset() -> void:

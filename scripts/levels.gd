@@ -219,8 +219,8 @@ static func build(index: int) -> Dictionary:
 		size = MapGen.map_size(scale)
 	var par := par_times(rows.size(), ai.size(), scale)
 	return {
-		"name": "%d. %s" % [index + 1, def["name"]],
-		"hint": def["hint"],
+		"name": "%d. %s" % [index + 1, TranslationServer.translate(def["name"])],
+		"hint": TranslationServer.translate(def["hint"]) if def["hint"] != "" else "",
 		"tutorial": def.get("tutorial", ""),
 		"buildings": rows,
 		"size": size,

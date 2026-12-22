@@ -50,8 +50,8 @@ func _ready() -> void:
 func _set_chapter(c: int) -> void:
 	_chapter = clampi(c, 0, Levels.CHAPTERS.size() - 1)
 	var ch: Dictionary = Levels.CHAPTERS[_chapter]
-	_title.text = "Chapitre %d : %s" % [_chapter + 1, ch["name"]]
-	_subtitle.text = ch["subtitle"]
+	_title.text = tr("Chapitre %d : %s") % [_chapter + 1, tr(ch["name"])]
+	_subtitle.text = tr(ch["subtitle"])
 	_prev.disabled = _chapter == 0
 	_next.disabled = _chapter == Levels.CHAPTERS.size() - 1
 	for child in _grid.get_children():
@@ -91,8 +91,13 @@ class LevelCard extends Button:
 		var col := Color(1, 1, 1, 0.3) if locked else Color.WHITE
 		var num := "%d" % (index + 1)
 		draw_string(font, Vector2(0, 52), num, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, col)
-		var name: String = Levels.LEVELS[index]["name"]
-		draw_string(font, Vector2(4, 88), name if not locked else "Verrouillé", HORIZONTAL_ALIGNMENT_CENTER, size.x - 8, 18, Color(col, 0.75))
+		var name: String = tr(Levels.LEVELS[index]["name"])
+		if locked:
+			name = tr("Verrouillé")
+		var fs := 18
+		while fs > 12 and font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 16:
+			fs -= 1
+		draw_string(font, Vector2(4, 88), name, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8, fs, Color(col, 0.75))
 		for s in 3:
 			var c := Vector2(size.x / 2.0 + (s - 1) * 30.0, 120)
 			var sc := UiTheme.ACCENT if s < stars else Color(1, 1, 1, 0.15)

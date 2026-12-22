@@ -1,7 +1,7 @@
 extends Node
 ## Captures the Play Store screenshots: the main menu, then an AI playing the
 ## player's side on a few levels (one shot with the planet card open).
-## Usage: xvfb-run godot --rendering-driver opengl3 --resolution 1920x1080 res://tools/store_shots.tscn -- <out_dir>
+## Usage: xvfb-run godot --rendering-driver opengl3 --fixed-fps 30 --resolution 1920x1080 res://tools/store_shots.tscn -- <out_dir> [fr|en]
 ## Each shot: [level index (-1 = main menu), minimum seconds of play, open the planet card, zoom factor]
 const SHOTS := [
 	[-1, 1.5, false, 1.0],
@@ -25,6 +25,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out = args[0]
+	if args.size() > 1:
+		Lang.apply(args[1])
 	App.settings["music"] = false
 	App.settings["sfx"] = false
 	Audio.apply_settings()
@@ -60,6 +62,8 @@ func _load() -> void:
 func _process(delta: float) -> void:
 	t += delta
 	var shot: Array = SHOTS[idx]
+	# Only draw around the capture: the match itself is simulated without rendering.
+	RenderingServer.render_loop_enabled = t >= shot[1] - 1.0
 	if game and not get_tree().paused:
 		bot.update(delta)
 	if game and shot[2] and not card_done and t >= shot[1] - 0.8:
