@@ -116,7 +116,7 @@ class RatioSelector extends Control:
 
 	func _draw() -> void:
 		var acc := UiTheme.ACCENT
-		var font := SpaceArt.bold_font()
+		var font := SpaceArt.display_font()
 		var n := RATIOS.size()
 		var gap := 6.0
 		var seg := (size.x - gap * (n - 1)) / n
@@ -156,7 +156,7 @@ class PowerBar extends Control:
 	func _draw() -> void:
 		if game == null:
 			return
-		var font := SpaceArt.bold_font()
+		var font := SpaceArt.display_font()
 		var acc := UiTheme.ACCENT
 		var teams: Array[int] = []
 		var totals: Array[int] = []
@@ -231,6 +231,71 @@ class PowerBar extends Control:
 			if lit:
 				draw_circle(c, 11.0, Color(col, 0.15 + 0.1 * sin(_t * 3.0 + i)))
 			draw_colored_polygon(UiTheme.star_polygon(c, 8.0), col)
+
+
+## Screen frame behind the HUD widgets: a glass strip along the top with an angled
+## notch under the power bar, corner brackets, a moving scan line and small readouts
+## (sector name, planets owned, production).
+class HudFrame extends Control:
+	var game: Game
+	var _t := 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var acc := UiTheme.ACCENT
+		var cx := w / 2.0
+		var top := 92.0
+		# Top strip: darker glass, deeper in the middle where the power bar sits.
+		var strip := PackedVector2Array([
+			Vector2(0, 0), Vector2(w, 0), Vector2(w, top - 8), Vector2(cx + 262, top - 8),
+			Vector2(cx + 246, top + 8), Vector2(cx - 246, top + 8), Vector2(cx - 262, top - 8), Vector2(0, top - 8)])
+		var cols := PackedColorArray()
+		for p in strip:
+			cols.append(Color(0.01, 0.03, 0.08, 0.72 - 0.4 * clampf(p.y / (top + 8), 0.0, 1.0)))
+		draw_polygon(strip, cols)
+		var edge := PackedVector2Array([Vector2(0, top - 8), Vector2(cx - 262, top - 8), Vector2(cx - 246, top + 8),
+			Vector2(cx + 246, top + 8), Vector2(cx + 262, top - 8), Vector2(w, top - 8)])
+		draw_polyline(edge, Color(acc, 0.10), 6.0, true)
+		draw_polyline(edge, Color(acc, 0.45), 1.2, true)
+		# Light running along the edge.
+		var k := fmod(_t * 0.18, 1.0)
+		var run_x := k * w
+		draw_line(Vector2(run_x - 60, top - 8), Vector2(run_x + 60, top - 8), Color(acc.lightened(0.5), 0.5), 2.0, true)
+		# Tick marks on the strip edge.
+		var x := 24.0
+		while x < w:
+			if absf(x - cx) > 270:
+				draw_line(Vector2(x, top - 8), Vector2(x, top - 3), Color(acc, 0.35), 1.0)
+			x += 24.0
+		# Corner brackets.
+		var L := 46.0
+		var m := 10.0
+		var bc := Color(acc, 0.55)
+		for c: Vector2 in [Vector2(m, h - m), Vector2(w - m, h - m)]:
+			var sx := 1.0 if c.x < cx else -1.0
+			draw_polyline(PackedVector2Array([c + Vector2(0, -L), c, c + Vector2(L * sx, 0)]), bc, 2.0, true)
+			draw_line(c + Vector2(L * sx + 6 * sx, 0), c + Vector2(L * sx + 14 * sx, 0), bc, 2.0)
+		# Readouts.
+		if game:
+			var font := SpaceArt.display_font()
+			var planets := 0
+			var prod := 0.0
+			for b in game.buildings:
+				if b.team == Game.PLAYER:
+					planets += 1
+					prod += b.production()
+			var name: String = game.config.get("name", "")
+			draw_string(font, Vector2(m + 14, h - m - 10), name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w * 0.4, 13, Color(acc, 0.7))
+			var info := "PLANÈTES %d   PROD %.1f/s" % [planets, prod]
+			draw_string(font, Vector2(w * 0.55 - m - 14, h - m - 10), info, HORIZONTAL_ALIGNMENT_RIGHT, w * 0.45, 13, Color(acc, 0.7))
+			# Blinking status light.
+			var blink := 0.5 + 0.5 * sin(_t * 4.0)
+			draw_circle(Vector2(w - m - 6, h - m - 15), 3.0, Color(acc, 0.4 + 0.6 * blink))
 
 
 ## Animated stars of the end screen.
@@ -443,13 +508,13 @@ class PlanetCard extends VBoxContainer:
 		titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		titles.add_theme_constant_override("separation", 0)
 		head.add_child(titles)
-		_title = UiTheme.label("", 34, Color.WHITE)
+		_title = UiTheme.title("", 30, Color.WHITE)
 		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		titles.add_child(_title)
 		_subtitle = UiTheme.label("", 17, UiTheme.TEXT_DIM)
 		_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		titles.add_child(_subtitle)
-		_level_badge = UiTheme.label("", 22, UiTheme.ACCENT)
+		_level_badge = UiTheme.title("", 20)
 		_level_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(_level_badge)
 		var close := UiTheme.button("X", Vector2(52, 52))
@@ -500,7 +565,7 @@ class PlanetCard extends VBoxContainer:
 		_confirm_box = VBoxContainer.new()
 		_confirm_box.add_theme_constant_override("separation", 14)
 		add_child(_confirm_box)
-		var warn := UiTheme.label("ATTENTION", 26, UiTheme.WARN)
+		var warn := UiTheme.title("ATTENTION", 24, UiTheme.WARN)
 		_confirm_box.add_child(warn)
 		_confirm_text = UiTheme.label("", 19, UiTheme.TEXT)
 		_confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -683,6 +748,12 @@ func _ready() -> void:
 	_root = _layer_root()
 	_root.theme = UiTheme.make()
 
+	var frame := HudFrame.new()
+	frame.game = game
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(frame)
+
 	_pause_button = HexButton.new()
 	_pause_button.icon_kind = "pause"
 	_pause_button.size = Vector2(68, 68)
@@ -760,7 +831,7 @@ func _build_intro() -> void:
 	_intro_panel = _center_panel()
 	var vb := _intro_panel.get_child(0)
 	vb.add_child(UiTheme.label("MISSION", 16, UiTheme.TEXT_DIM))
-	_intro_title = UiTheme.label("", 42, UiTheme.ACCENT)
+	_intro_title = UiTheme.title("", 36)
 	vb.add_child(_intro_title)
 	_intro_text = UiTheme.label("", 22)
 	_intro_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -780,7 +851,7 @@ func _build_intro() -> void:
 func _build_pause() -> void:
 	_pause_panel = _center_panel()
 	var vb := _pause_panel.get_child(0)
-	vb.add_child(UiTheme.label("PAUSE", 44, UiTheme.ACCENT))
+	vb.add_child(UiTheme.title("PAUSE", 40))
 	var resume := UiTheme.button("Reprendre", Vector2(320, 68))
 	resume.pressed.connect(_resume)
 	vb.add_child(resume)
@@ -800,7 +871,7 @@ func _build_pause() -> void:
 func _build_end() -> void:
 	_end_panel = _center_panel()
 	var vb := _end_panel.get_child(0)
-	_end_label = UiTheme.label("", 54)
+	_end_label = UiTheme.title("", 48)
 	vb.add_child(_end_label)
 	_end_stars = StarRow.new()
 	_end_stars.custom_minimum_size = Vector2(300, 80)

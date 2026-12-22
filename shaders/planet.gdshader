@@ -78,6 +78,9 @@ vec3 surface(int k, vec3 q, float shade, float px, vec3 L, out vec3 glow, out fl
 		vec3 w = vec3(fbm3(q * 1.3 + s.zxy), fbm3(q * 1.3 + s.yzx + 3.0), 0.0) - 0.5;
 		float h = fbm(q * 1.8 + w * 0.9 + s);
 		float land = smoothstep(0.505, 0.52, h);
+		// Relief: compare with the height a little toward the sun.
+		float h_l = fbm3((q + L * 0.025) * 1.8 + w * 0.9 + s);
+		float relief = clamp((h_l - fbm3(q * 1.8 + w * 0.9 + s)) * 9.0, -1.0, 1.0) * land * (1.0 - smoothstep(0.015, 0.04, px));
 		float depth = smoothstep(0.28, 0.505, h);
 		vec3 ocean = mix(vec3(0.01, 0.05, 0.20), vec3(0.03, 0.30, 0.55), depth);
 		ocean = mix(ocean, vec3(0.10, 0.62, 0.70), smoothstep(0.47, 0.505, h) * 0.75);
@@ -88,6 +91,7 @@ vec3 surface(int k, vec3 q, float shade, float px, vec3 L, out vec3 glow, out fl
 		ground = mix(ground, vec3(0.38, 0.32, 0.25), smoothstep(0.66, 0.76, h));
 		ground = mix(ground, vec3(0.92, 0.93, 0.95), smoothstep(0.78, 0.84, h));
 		vec3 col = mix(ocean, ground, land);
+		col *= 1.0 + relief * 0.35;
 		float ice = smoothstep(0.76, 0.82, lat + (h - 0.5) * 0.5);
 		col = mix(col, vec3(0.92, 0.96, 1.0), ice);
 		wet = (1.0 - land) * (1.0 - ice);
@@ -145,7 +149,9 @@ vec3 surface(int k, vec3 q, float shade, float px, vec3 L, out vec3 glow, out fl
 	}
 	// Mars: dusty plains, dark basalt, craters, polar cap, glowing rifts when owned.
 	float h = fbm(q * 2.1 + s);
+	float relief = clamp((fbm3((q + L * 0.03) * 2.1 + s) - fbm3(q * 2.1 + s)) * 8.0, -1.0, 1.0) * (1.0 - smoothstep(0.015, 0.04, px));
 	vec3 col = mix(vec3(0.50, 0.17, 0.07), vec3(0.88, 0.48, 0.22), h);
+	col *= 1.0 + relief * 0.3;
 	float dark = smoothstep(0.52, 0.66, fbm3(q * 1.2 + s.yzx + 7.0));
 	col = mix(col, vec3(0.26, 0.10, 0.06), dark * 0.7);
 	// Craters: rims and floors from a cellular pattern.
@@ -223,7 +229,7 @@ void fragment() {
 		}
 		// Neutral planets are washed out so owned ones pop.
 		float lum = dot(col, vec3(0.3, 0.59, 0.11));
-		col = mix(vec3(lum) * 0.8, col, mix(0.22, 1.0, owned));
+		col = mix(vec3(lum) * vec3(0.78, 0.82, 0.92), col, mix(0.5, 1.0, owned)) * mix(0.82, 1.0, owned);
 		// Warm band along the terminator, then light and a faint night-side ambient.
 		float term = smoothstep(-0.15, 0.1, d) * (1.0 - smoothstep(0.1, 0.4, d));
 		vec3 lit = col * (0.05 + 1.05 * shade) + col * vec3(0.35, 0.12, 0.02) * term * (k_main == 0 ? 1.0 : 0.5);
@@ -234,6 +240,8 @@ void fragment() {
 		// Atmosphere: rim scattering on the lit side, team-coloured back-light on the dark side.
 		float fres = pow(1.0 - n.z, 2.5);
 		lit += atmo * fres * (0.2 + 1.0 * shade);
+		float limb = smoothstep(0.86, 0.995, r) * (1.0 - smoothstep(0.995, 1.0, r));
+		lit += mix(atmo, vec3(1.0), 0.35) * limb * (0.15 + 0.85 * shade) * (k_main == 0 ? 0.9 : 0.45);
 		lit += tc * pow(1.0 - n.z, 4.0) * (1.0 - shade) * 0.55 * owned;
 		lit += glow;
 		lit += tc * flash * 0.6;

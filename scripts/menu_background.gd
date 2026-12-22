@@ -19,7 +19,7 @@ func _ready() -> void:
 	# buttons whatever the screen ratio.
 	var defs := [
 		[1, 1, Vector2(-0.06, 0.97), 0.27, Game.TEAM_COLORS[3]],
-		[0, 0, Vector2(0.26, 0.24), 0.13, Game.TEAM_COLORS[1]],
+		[0, 0, Vector2(0.21, 0.23), 0.12, Game.TEAM_COLORS[1]],
 		[2, 0, Vector2(0.34, 0.84), 0.07, Game.TEAM_COLORS[2]],
 		[0, 1, Vector2(-0.36, 0.13), 0.05, Game.TEAM_COLORS[0]],
 	]

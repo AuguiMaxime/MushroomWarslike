@@ -6,10 +6,13 @@ const PLANET_SHADER := preload("res://shaders/planet.gdshader")
 const SPACE_SHADER := preload("res://shaders/space.gdshader")
 ## Planet quad spans EXT radii from the centre (matches planet.gdshader).
 const PLANET_EXT := 1.5
+const ORBITRON := preload("res://assets/fonts/Orbitron.ttf")
+const EXO2 := preload("res://assets/fonts/Exo2.ttf")
 
 static var _white: Texture2D
 static var _glow: Texture2D
 static var _font: Font
+static var _display: Font
 static var _nebula: Array[Texture2D] = []
 
 
@@ -39,29 +42,53 @@ static func glow() -> Texture2D:
 	return _glow
 
 
-## Heavier version of the default font, for in-game numbers and titles.
+## UI text font: Exo 2, semi-bold (SIL Open Font License, assets/fonts).
 static func bold_font() -> Font:
 	if _font == null:
-		var f := FontVariation.new()
-		f.base_font = ThemeDB.fallback_font
-		f.variation_embolden = 0.9
-		_font = f
+		_font = _variable_font(EXO2, 640)
 	return _font
 
 
+## Futuristic display font for titles and numbers: Orbitron (SIL OFL, assets/fonts).
+static func display_font() -> Font:
+	if _display == null:
+		_display = _variable_font(ORBITRON, 760)
+	return _display
+
+
+static func _variable_font(base: Font, weight: int) -> Font:
+	var f := FontVariation.new()
+	f.base_font = base
+	var ts := TextServerManager.get_primary_interface()
+	f.variation_opentype = {ts.name_to_tag("wght"): weight}
+	# Glyphs missing from the font (arrows, stars) come from Godot's default font.
+	f.fallbacks = [ThemeDB.fallback_font]
+	return f
+
+
+## Seamless noise textures for the space backdrop: 0 and 1 are soft cloud layers,
+## 2 is a ridged layer for thin filaments and dust lanes. Generated once (threaded).
 static func nebula(i: int) -> Texture2D:
 	if _nebula.is_empty():
-		for k in 2:
+		var defs := [
+			[17, 0.0045, FastNoiseLite.FRACTAL_FBM, 6],
+			[118, 0.0065, FastNoiseLite.FRACTAL_FBM, 6],
+			[231, 0.0080, FastNoiseLite.FRACTAL_RIDGED, 5],
+		]
+		for d: Array in defs:
 			var n := FastNoiseLite.new()
 			n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-			n.seed = 17 + k * 101
-			n.frequency = 0.006 if k == 0 else 0.009
-			n.fractal_octaves = 5
+			n.seed = d[0]
+			n.frequency = d[1]
+			n.fractal_type = d[2]
+			n.fractal_octaves = d[3]
 			n.fractal_gain = 0.55
+			n.fractal_lacunarity = 2.1
 			var t := NoiseTexture2D.new()
-			t.width = 512
-			t.height = 512
+			t.width = 1024
+			t.height = 1024
 			t.seamless = true
+			t.normalize = true
 			t.noise = n
 			_nebula.append(t)
 	return _nebula[i]

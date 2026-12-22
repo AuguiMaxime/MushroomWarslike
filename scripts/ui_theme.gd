@@ -261,6 +261,15 @@ static func label(text: String, size := 24, color := TEXT) -> Label:
 	return l
 
 
+## Title label in the futuristic display font (Orbitron).
+static func title(text: String, size := 40, color := ACCENT) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_font_override("font", SpaceArt.display_font())
+	l.add_theme_constant_override("outline_size", 3)
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.03, 0.08, 0.9))
+	return l
+
+
 static func star_polygon(c: Vector2, r: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for i in 10:

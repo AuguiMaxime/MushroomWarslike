@@ -89,6 +89,7 @@ static func team_color(team: int) -> Color:
 func _ready() -> void:
 	randomize()
 	_space = SpaceBackground.new()
+	_space.intensity = 0.8
 	add_child(_space)
 	_buildings_root = Node2D.new()
 	add_child(_buildings_root)

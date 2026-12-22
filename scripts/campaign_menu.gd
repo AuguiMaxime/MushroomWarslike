@@ -21,7 +21,7 @@ func _ready() -> void:
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_theme_constant_override("separation", 18)
 	center.add_child(vb)
-	_title = UiTheme.label("", 44, UiTheme.ACCENT)
+	_title = UiTheme.title("", 36)
 	vb.add_child(_title)
 	_subtitle = UiTheme.label("", 20, Color(1, 1, 1, 0.6))
 	vb.add_child(_subtitle)

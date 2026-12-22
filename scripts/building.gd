@@ -464,7 +464,7 @@ func _draw_over() -> void:
 				ci.draw_circle(p, 2.6, pip_col)
 		else:
 			# High levels: a chevron badge with the level number.
-			var font := SpaceArt.bold_font()
+			var font := SpaceArt.display_font()
 			var c := Vector2(0, gr + 11.0)
 			var badge := PackedVector2Array([c + Vector2(-18, -7), c + Vector2(18, -7), c + Vector2(14, 7), c + Vector2(-14, 7)])
 			ci.draw_colored_polygon(badge, Color(0, 0, 0, 0.6))
@@ -495,7 +495,7 @@ func _draw_over() -> void:
 			var a0 := TAU * i / segs + _time * 1.2
 			ci.draw_arc(Vector2.ZERO, r, a0, a0 + TAU / segs * 0.6, 16, ring, 2.5, true)
 
-	var font := SpaceArt.bold_font()
+	var font := SpaceArt.display_font()
 	var text := str(int(floor(_shown_units)))
 	var size := 22
 	var w := 90.0

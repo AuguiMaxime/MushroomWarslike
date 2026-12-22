@@ -41,16 +41,17 @@ func _show(panel: VBoxContainer) -> void:
 
 
 func _build_main() -> void:
-	var title := UiTheme.label("UNIVERSE ATTACK", 72, Color(0.85, 0.98, 1.0))
-	title.add_theme_font_override("font", SpaceArt.bold_font())
-	title.add_theme_constant_override("outline_size", 18)
-	title.add_theme_color_override("font_outline_color", Color(UiTheme.ACCENT, 0.28))
+	var title := UiTheme.title("UNIVERSE ATTACK", 58, Color(0.88, 0.98, 1.0))
+	title.add_theme_constant_override("outline_size", 4)
+	title.add_theme_color_override("font_outline_color", Color(UiTheme.ACCENT, 0.6))
 	title.add_theme_constant_override("shadow_offset_x", 0)
 	title.add_theme_constant_override("shadow_offset_y", 0)
-	title.add_theme_constant_override("shadow_outline_size", 40)
-	title.add_theme_color_override("font_shadow_color", Color(0.6, 0.2, 1.0, 0.25))
+	title.add_theme_constant_override("shadow_outline_size", 12)
+	title.add_theme_color_override("font_shadow_color", Color(0.45, 0.3, 1.0, 0.16))
 	_main.add_child(title)
-	_main.add_child(UiTheme.label("Conquiers la galaxie, une planète à la fois", 22, Color(1, 1, 1, 0.65)))
+	var sub := UiTheme.label("CONQUIERS LA GALAXIE, UNE PLANÈTE À LA FOIS", 17, Color(UiTheme.ACCENT, 0.8))
+	sub.add_theme_constant_override("outline_size", 0)
+	_main.add_child(sub)
 	_main.add_child(_spacer(20))
 	var stars := App.total_stars()
 	var campaign := UiTheme.button("Campagne   ★ %d / %d" % [stars, Levels.count() * 3], Vector2(380, 76))
@@ -65,7 +66,7 @@ func _build_main() -> void:
 
 
 func _build_skirmish() -> void:
-	_skirmish.add_child(UiTheme.label("Escarmouche", 48, UiTheme.ACCENT))
+	_skirmish.add_child(UiTheme.title("ESCARMOUCHE", 40))
 	_skirmish.add_child(UiTheme.label("Carte générée au hasard", 20, Color(1, 1, 1, 0.6)))
 	_opp_button = UiTheme.button("", Vector2(380, 68))
 	_opp_button.pressed.connect(func() -> void:
@@ -101,7 +102,7 @@ func _refresh_skirmish() -> void:
 
 
 func _build_settings() -> void:
-	_settings.add_child(UiTheme.label("Réglages", 48, UiTheme.ACCENT))
+	_settings.add_child(UiTheme.title("RÉGLAGES", 40))
 	for pair in [["sfx", "Effets sonores"], ["music", "Musique"], ["vibration", "Vibrations"]]:
 		# Sound settings only show once sounds have been added to the project.
 		if (pair[0] == "sfx" and not Audio.has_sfx()) or (pair[0] == "music" and not Audio.has_music()):
